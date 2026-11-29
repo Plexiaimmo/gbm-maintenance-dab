@@ -33,7 +33,13 @@ export class FauxClient {
         return { error: null, status: 201 };
       },
       delete() {
-        return { async in(_c: string, ids: string[]) { const p = self.panne('delete', t); if (p) return p; ids.forEach((i) => self.table(t).delete(i)); return { error: null }; } };
+        return {
+          async in(_c: string, ids: string[]) { const p = self.panne('delete', t); if (p) return p; ids.forEach((i) => self.table(t).delete(i)); return { error: null }; },
+          async match(f: Record<string, unknown>) {
+            for (const [k, r] of self.table(t)) if (Object.entries(f).every(([c, v]) => r[c] === v)) self.table(t).delete(k);
+            return { error: null };
+          },
+        };
       },
       select() {
         return { async eq(col: string, val: unknown) {

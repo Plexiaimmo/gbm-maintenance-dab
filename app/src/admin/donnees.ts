@@ -77,3 +77,24 @@ export async function chargerExport() {
     etats, pieces, articles, items, dabsBase: dabs.map((x) => ({ code: x.code, numero_serie: x.numero_serie ?? null })), _nb: fiches.length,
   };
 }
+
+/** Tout ce qu'il faut à l'écran de suivi : fiches complètes, refus d'envoi, alertes déjà traitées, réglages, dernière activité. */
+export async function chargerTableauDeBord() {
+  const [d, suivi, refus, traitees, params, derniereFiche, dernierePhoto] = await Promise.all([
+    chargerExport(), chargerSuivi(),
+    supabase.from('refus_sync').select('id, table_nom, cle, motif, at').order('at').then(verifier),
+    supabase.from('alertes_traitees').select('cle').then(verifier),
+    supabase.from('parametres').select('cle, valeur').then(verifier),
+    supabase.from('fiches').select('maj_at').order('maj_at', { ascending: false }).limit(1).then(verifier),
+    supabase.from('photos').select('recu_at').order('recu_at', { ascending: false }).limit(1).then(verifier),
+  ]) as [Awaited<ReturnType<typeof chargerExport>>, Awaited<ReturnType<typeof chargerSuivi>>, any[], { cle: string }[], { cle: string; valeur: string }[], any[], any[]];
+  const dates = [derniereFiche[0]?.maj_at, dernierePhoto[0]?.recu_at].filter(Boolean) as string[];
+  return { donnees: d, suivi, refus, traitees: new Set(traitees.map((t) => t.cle)), params,
+    derniereActivite: dates.length ? dates.sort().at(-1)! : null };
+}
+
+/** Marque une alerte comme traitée : elle ne revient plus. */
+export async function traiterAlerte(cle: string) {
+  const { error } = await supabase.from('alertes_traitees').upsert([{ cle }], { onConflict: 'cle' });
+  if (error) throw new Error(error.message);
+}

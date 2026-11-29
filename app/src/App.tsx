@@ -31,6 +31,7 @@ export default function App() {
   const [quitter, setQuitter] = useState(false);
   const [menu, setMenu] = useState(false);
   const [depuisSynthese, setDepuisSynthese] = useState(false);
+  const [fileValidation, setFileValidation] = useState<string[]>([]);
   const [nom, setNom] = useState<string>(() => localStorage.getItem('nom') ?? '');
   useEffect(() => { if (session) setReconnexion(false); }, [session]);
   // L'écran courant survit à un rechargement ; une fiche disparue (supprimée) ramène à la liste.
@@ -106,13 +107,17 @@ export default function App() {
       {confirmation}
       {(ecran.nom === 'liste' || ecran.nom === 'fiche' || ecran.nom === 'arrivee' || ecran.nom === 'nouveau') && <EtatEnvoi attente={synchro.attente} refuses={synchro.refuses} enLigne={synchro.enLigne} erreur={!session ? 'session' : synchro.dernier?.erreur} lancer={synchro.lancer} reconnecter={() => setReconnexion(true)} />}
       {(message.startsWith('Hors ligne') || message.startsWith('Le serveur')) && ecran.nom === 'liste' && <p className="page info">{message}</p>}
-      {ecran.nom === 'suivi' && <Suivi ouvrir={(ficheId) => { setDepuisSynthese(false); setEcran({ nom: 'detail', ficheId }); }} synthese={() => setEcran({ nom: 'synthese' })}
+      {ecran.nom === 'suivi' && <Suivi ouvrir={(ficheId, file) => { setDepuisSynthese(false); setFileValidation(file ?? []); setEcran({ nom: 'detail', ficheId }); }} synthese={() => setEcran({ nom: 'synthese' })}
         exporter={async () => {
           const [{ construireClasseur }, XLSX, d] = await Promise.all([import('./admin/export'), import('xlsx'), chargerExport()]);
           XLSX.writeFile(construireClasseur(d), `releve-wincor-${new Date().toISOString().slice(0, 10)}.xlsx`);
         }} />}
       {ecran.nom === 'synthese' && <Synthese ouvrir={(ficheId) => { setDepuisSynthese(true); setEcran({ nom: 'detail', ficheId }); }} retour={() => setEcran({ nom: 'suivi' })} />}
-      {ecran.nom === 'detail' && <FicheDetail ficheId={ecran.ficheId} admin={role === 'admin'} retourLibelle={depuisSynthese ? '← À signaler' : '← Suivi'} retour={() => setEcran({ nom: depuisSynthese ? 'synthese' : 'suivi' })} />}
+      {ecran.nom === 'detail' && <FicheDetail key={ecran.ficheId} ficheId={ecran.ficheId} admin={role === 'admin'} retourLibelle={depuisSynthese ? '← À signaler' : '← Suivi'} retour={() => setEcran({ nom: depuisSynthese ? 'synthese' : 'suivi' })}
+        {...(fileValidation.includes(ecran.ficheId) ? (() => {
+          const autres = fileValidation.filter((x) => x !== ecran.ficheId);
+          return { reste: autres.length, suivante: () => { setFileValidation(autres); setEcran(autres.length ? { nom: 'detail', ficheId: autres[0] } : { nom: 'suivi' }); } };
+        })() : {})} />}
       {ecran.nom === 'liste' && <ListeDab ouvrir={ouvrirDab} nouveau={(code) => setEcran({ nom: 'nouveau', code })} nom={nom} actions={actionsAccueil} />}
       {ecran.nom === 'nouveau' && <NouveauDab codeInitial={ecran.code} consultantId={moi} cree={(dabId) => setEcran({ nom: 'arrivee', dabId })} annuler={() => setEcran({ nom: 'liste' })} />}
       {ecran.nom === 'arrivee' && <Arrivee dabId={ecran.dabId} consultantId={moi} ouverte={(ficheId) => setEcran({ nom: 'fiche', ficheId })} annuler={() => setEcran({ nom: 'liste' })} />}

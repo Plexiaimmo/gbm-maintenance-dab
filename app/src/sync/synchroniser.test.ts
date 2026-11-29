@@ -187,3 +187,14 @@ test('les refus sont réessayés à l’envoi suivant (sauf ceux d’une fiche d
   expect((await db.photos.get('p1'))?.sync).toBe('envoye');
   expect(cl.objets.has('fiches/f1/p1.jpg')).toBe(true);
 });
+
+test('un refus est déclaré au serveur pour l’administrateur, puis retiré quand l’envoi finit par passer', async () => {
+  await jeu(1); const cl = c(); let refuser = true;
+  cl.pannes.push((op, cible) => (refuser && op === 'upload' && cible.endsWith('p1.jpg') ? { error: { message: 'trop gros', code: '42501' }, status: 403 } : null));
+  await synchroniser(cl as never);
+  expect([...(cl.lignes.refus_sync?.values() ?? [])]).toEqual([{ table_nom: 'photos', cle: 'p1', motif: 'trop gros' }]);
+  refuser = false;
+  await synchroniser(cl as never);
+  expect(cl.lignes.refus_sync.size).toBe(0);
+  expect((await db.photos.get('p1'))?.rejet).toBeUndefined();
+});

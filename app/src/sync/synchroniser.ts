@@ -52,6 +52,11 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
 
   /** Marque envoyé seulement si l'enregistrement n'a pas changé pendant l'envoi. */
   async function marquer(table: string, cle: unknown, avant: object, patch: Record<string, unknown> = {}) {
+    // un élément refusé auparavant est enfin passé : on retire l'alerte côté serveur (au mieux)
+    if ((avant as { rejet?: string }).rejet) {
+      patch = { ...patch, rejet: undefined };
+      try { await client.from('refus_sync').delete().match({ table_nom: table, cle: cleTexte(cle) }); } catch { /* sans gravité */ }
+    }
     await db.transaction('rw', db.table(table), async () => {
       const t = db.table(table);
       const maintenant = await t.get(cle as never);
@@ -65,6 +70,9 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
     try { await envoi(); } catch (e) {
       if (!(e instanceof ErreurRejet)) throw e;
       await mettreDeCote(db.table(table), cle, e.message);
+      // l'administrateur voit le refus dans son suivi (au mieux : sans réseau, la tablette garde l'information)
+      try { await client.from('refus_sync').upsert([{ table_nom: table, cle: cleTexte(cle), motif: e.message }], { onConflict: 'consultant_id,table_nom,cle' }); }
+      catch { /* sans gravité */ }
     }
   }
 
@@ -161,6 +169,8 @@ async function compter(etat: 'a_envoyer' | 'rejete'): Promise<number> {
 }
 export const restants = () => compter('a_envoyer');
 export const rejetes = () => compter('rejete');
+
+const cleTexte = (cle: unknown) => (Array.isArray(cle) ? cle.join('|') : String(cle));
 
 /** BANQUE-VILLE-AGENCE-3 → BANQUE-VILLE-AGENCE-4 ; un code sans numéro final reçoit « -2 ». */
 export function codeSuivant(code: string): string {

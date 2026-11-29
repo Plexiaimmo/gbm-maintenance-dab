@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { chargerDetail, renvoyer, valider } from '../../admin/donnees';
 import { tonEtat } from '../../domaine/etatPiece';
 import { resumerValidation } from '../../admin/validation';
+import { verdictFiche } from '../../admin/verdict';
 import { legendesPhotos } from '../../admin/photos';
 import { derogations } from '../../domaine/completude';
 import { ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE, LOGICIELS_LICENCE, tonSecurite } from '../../domaine/securite';
@@ -9,7 +10,9 @@ import { ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE, LOGICIELS_LICENCE, tonSecurit
 const libelle = (l: [string, string][], v?: string) => (v ? l.find(([k]) => k === v)?.[1] ?? v : '—');
 const ETATS: Record<string, string> = { Bon: 'Bon', Use: 'Usé', A_remplacer: 'À remplacer', Absent: 'Absent' };
 
-export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi' }: { ficheId: string; retour: () => void; admin: boolean; retourLibelle?: string }) {
+export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi', suivante, reste = 0 }: {
+  ficheId: string; retour: () => void; admin: boolean; retourLibelle?: string; suivante?: () => void; reste?: number;
+}) {
   const [d, setD] = useState<Awaited<ReturnType<typeof chargerDetail>>>();
   const [erreur, setErreur] = useState('');
   const [motif, setMotif] = useState('');
@@ -25,6 +28,7 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
   const agir = async (f2: () => Promise<void>) => { try { await f2(); await charger(); } catch (e) { setErreur((e as Error).message); } };
   const toutes = legendesPhotos(d.photos, d.items);
   const exceptions = derogations({ fiche: f, reponses: d.reponses } as never, d.items);
+  const verdict = verdictFiche({ fiche: f, dab, signal: d.signal, reponses: d.reponses, items: d.items });
   const duree = f.depart_at ? Math.round((Date.parse(f.depart_at) - Date.parse(f.arrivee_at)) / 60000) : null;
 
   return (
@@ -33,15 +37,21 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
       <div className="entete"><button className="petit" onClick={retour}>{retourLibelle}</button><h1>{dab.code} — {dab.sites?.nom ?? dab.agence_saisie}</h1>{dab.origine === 'nouveau_a_verifier' && <span className="statut brouillon">Nouveau DAB, à vérifier</span>}</div>
       <p>Statut : <b>{({ brouillon: 'En cours', terminee: 'À valider', validee: 'Validée', renvoyee: 'Renvoyée' } as Record<string, string>)[f.statut]}</b> · Arrivée {new Date(f.arrivee_at).toLocaleString('fr-FR')} · {duree !== null ? `${duree} min sur place` : 'non terminée'}
         {f.sans_signature && <b className="alerte"> · sans signature</b>}</p>
+      {f.statut === 'terminee' && (verdict.conforme
+        ? <p className="verdict ok"><b>Conforme</b> : rien de particulier à vérifier, vous pouvez valider.</p>
+        : <div className="verdict attention"><b>À vérifier : {verdict.points.length} point{verdict.points.length > 1 ? 's' : ''}</b><ul>{verdict.points.map((x) => <li key={x}>{x}</li>)}</ul></div>)}
+      {suivante && f.statut !== 'terminee' && (
+        <button className="principal suivante" onClick={suivante}>{reste > 0 ? `Fiche suivante à valider (${reste})` : 'Revenir au suivi'}</button>
+      )}
       {compteRendu && (
         <div className="bandeau-info" role="status">
           {compteRendu.appliquees}
           {compteRendu.nonAppliquees.length > 0 && <ul className="alerte">{compteRendu.nonAppliquees.map((x) => <li key={x}>À faire à la main : {x}</li>)}</ul>}
         </div>
       )}
-      {d.signal?.raisons?.length > 0 && <p className={d.signal.douteux ? 'erreur' : 'info'}>{d.signal.douteux ? '⚠ ' : ''}{d.signal.raisons.join(' · ')}</p>}
+      {f.statut !== 'terminee' && d.signal?.raisons?.length > 0 && <p className={d.signal.douteux ? 'erreur' : 'info'}>{d.signal.douteux ? '⚠ ' : ''}{d.signal.raisons.join(' · ')}</p>}
 
-      {exceptions.length > 0 && <div className="bandeau-info attention"><b>Exceptions acceptées sur le terrain</b><ul>{exceptions.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      {f.statut !== 'terminee' && exceptions.length > 0 && <div className="bandeau-info attention"><b>Exceptions acceptées sur le terrain</b><ul>{exceptions.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       <h2>1. Identification — base / relevé</h2>
       <table className="tableau"><tbody>
         <tr><td>N° de série</td><td>{dab.numero_serie ?? '—'}</td><td><b>{f.identification.numero_serie}</b></td></tr>

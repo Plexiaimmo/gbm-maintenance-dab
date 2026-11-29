@@ -40,6 +40,6 @@ with sync_playwright() as p:
     ctx.route("**/*supabase.co/**", route)
     pg.goto(sys.argv[1]); pg.fill("input[type=email]", "a@test"); pg.fill("input[type=password]", "x"); pg.click("button.principal")
     pg.wait_for_selector("text=Suivi du relevé Wincor"); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "a-suivi.png")
-    pg.click("text=TEST-BZV-01"); pg.wait_for_selector("text=Identification — base / relevé"); pg.wait_for_timeout(300)
+    pg.click("td >> text=TEST-BZV-01"); pg.wait_for_selector("text=Identification — base / relevé"); pg.wait_for_timeout(300)
     pg.screenshot(path=OUT / "b-detail.png", full_page=True)
     print("erreurs JS :", err); b.close()
