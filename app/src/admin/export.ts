@@ -1,3 +1,4 @@
+import { alertesSecurite, ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE } from '../domaine/securite';
 import { derogations } from '../domaine/completude';
 import * as XLSX from 'xlsx';
 
@@ -41,7 +42,14 @@ export function construireClasseur(d: ExportDonnees): XLSX.WorkBook {
     'Réponse': r.valeur, Commentaire: r.commentaire ?? '' }))), 'Preventif');
   XLSX.utils.book_append_sheet(wb, feuille(d.etats.map((e) => ({ DAB: code(e.fiche_id), Module: e.module, 'État': e.etat,
     Commentaire: e.commentaire ?? '' }))), 'Mecanique');
-  XLSX.utils.book_append_sheet(wb, feuille(d.fiches.map((f) => ({ DAB: f.dab_code, ...f.systeme }))), 'Systeme');
+  XLSX.utils.book_append_sheet(wb, feuille(d.fiches.map((f) => {
+    const { licences, ...reste } = f.systeme as Record<string, unknown> & { licences?: Record<string, string> };
+    const nom = (l: [string, string][], v: unknown) => (v ? l.find(([k]) => k === v)?.[1] ?? String(v) : '');
+    return { DAB: f.dab_code, ...reste,
+      Antivirus: nom(ETATS_LICENCE, licences?.antivirus), ATMeye: nom(ETATS_LICENCE, licences?.atmeye), 'Vynamic View': nom(ETATS_LICENCE, licences?.vynamic_view),
+      'Image système': nom(ETATS_IMAGE, reste.image_systeme), 'Caméra': nom(ETATS_CAMERA, reste.camera),
+      'À traiter (logiciels, image, caméra)': alertesSecurite(f.systeme as never).join(' · ') };
+  })), 'Systeme');
   XLSX.utils.book_append_sheet(wb, feuille(d.fiches.map((f) => ({ DAB: f.dab_code, ...f.cloture }))), 'Cloture');
   const parPn = new Map<string, { q: number; dabs: Set<string> }>();
   for (const p of d.pieces) {

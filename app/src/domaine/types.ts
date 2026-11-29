@@ -35,6 +35,12 @@ export interface Systeme {
   version_windows?: string; logiciel?: string; logiciel_version?: string; heure_correcte?: boolean;
   espace_disque_go?: string; test_interne?: string; antiskimming?: boolean;
   acces_impossible?: boolean; motif_acces?: string;
+  /** Logiciels sous licence (antivirus, atmeye, vynamic_view) : actif | inactive | absent | inconnu. */
+  licences?: Record<string, string>; antivirus_nom?: string;
+  /** Image propre du système sauvegardée : sauvegardee | absente | inconnu ; où et quand, si connu. */
+  image_systeme?: string; image_detail?: string;
+  /** Caméra du DAB : ok | panne | absente | inconnu. */
+  camera?: string;
 }
 export interface Cloture {
   tension_phase_neutre?: string; tension_neutre_terre?: string; gestionnaire_nom?: string;

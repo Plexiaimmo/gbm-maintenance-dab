@@ -3,7 +3,8 @@ import { MODULES } from '../../domaine/types';
 import { majPartie } from '../../local/fiches';
 import { BoutonPhoto } from '../../composants/BoutonPhoto';
 import { vibrer } from '../../lib/tactile';
-import { Champ, ChoixOuAutre, Exception, OuiNon } from './Commun';
+import { Champ, Choix, ChoixOuAutre, Exception, OuiNon } from './Commun';
+import { ANTIVIRUS, ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE, LOGICIELS_LICENCE, tonSecurite } from '../../domaine/securite';
 
 const WINDOWS = ['Windows 7', 'Windows 10', 'Windows 10 IoT LTSC', 'Windows 11 IoT'];
 const LOGICIELS = ['ProTopas', 'ProCash/NDC', 'ProCash/DDC', 'ProFlex4'];
@@ -47,9 +48,31 @@ export function Systeme({ fiche }: { fiche: Fiche }) {
       <h2>Journal d'erreurs</h2>
       <BoutonPhoto ficheId={fiche.id} cible="journal" libelle="Photographier l'écran du journal" />
       <TestInterne valeur={s.test_interne} enregistrer={(v) => maj({ test_interne: v })} />
+
+      <h2>Logiciels sous licence</h2>
+      <p className="consigne">Vérifiez dans le DAB que chaque logiciel est installé et que sa licence est active.</p>
+      {LOGICIELS_LICENCE.map((l) => (
+        <div key={l.cle} className="champ">
+          <p className="champ-libelle">{l.nom} <small className="discret">({l.aide})</small></p>
+          <Choix<string> options={ETATS_LICENCE} valeur={s.licences?.[l.cle]} ton={tonSecurite}
+            choisir={(v) => maj({ licences: { ...s.licences, [l.cle]: v } })} />
+          {l.cle === 'antivirus' && (s.licences?.antivirus === 'actif' || s.licences?.antivirus === 'inactive') && (
+            <ChoixOuAutre libelle="Quel antivirus ?" aide="facultatif" options={ANTIVIRUS} valeur={s.antivirus_nom} enregistrer={(v) => maj({ antivirus_nom: v })} />
+          )}
+        </div>
+      ))}
+      <BoutonPhoto ficheId={fiche.id} cible="licences" libelle="Photographier l'écran des licences (facultatif)" />
+
+      <h2>Image système</h2>
+      <Choix<string> libelle="Une image propre du système est-elle sauvegardée ?" options={ETATS_IMAGE} valeur={s.image_systeme} ton={tonSecurite}
+        choisir={(v) => maj({ image_systeme: v })} />
+      {s.image_systeme === 'sauvegardee' && <Champ libelle="Où et de quand ?" aide="facultatif : support, emplacement, date de l'image" valeur={s.image_detail} enregistrer={(v) => maj({ image_detail: v })} />}
       </>}
       <OuiNon libelle="Dispositif anti-skimming présent ?" valeur={s.antiskimming} enregistrer={(v) => maj({ antiskimming: v })} />
       {s.antiskimming && <BoutonPhoto ficheId={fiche.id} cible="antiskimming" libelle="Photographier le dispositif" />}
+      <h2>Caméra</h2>
+      <Choix<string> libelle="Caméra installée et fonctionnelle ?" options={ETATS_CAMERA} valeur={s.camera} ton={tonSecurite} choisir={(v) => maj({ camera: v })} />
+      {s.camera && s.camera !== 'absente' && <BoutonPhoto ficheId={fiche.id} cible="camera" libelle="Photographier la caméra (facultatif)" />}
     </section>
   );
 }

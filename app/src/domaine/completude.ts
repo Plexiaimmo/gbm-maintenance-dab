@@ -1,4 +1,5 @@
 import { MODULES, type ChecklistItem, type FicheComplete } from './types';
+import { LOGICIELS_LICENCE } from './securite';
 
 export type Manque = { partie: 1 | 2 | 3 | 4 | 5; cle: string; message: string };
 
@@ -64,9 +65,12 @@ export function elementsManquants(f: FicheComplete, items: ChecklistItem[]): Man
   if (vide(sy.espace_disque_go)) ajoute(4, 'espace_disque_go', 'Espace disque libre');
   if (!photo('journal')) ajoute(4, 'journal', "Photo de l'écran du journal d'erreurs");
   if (vide(sy.test_interne)) ajoute(4, 'test_interne', 'Résultat du test interne des modules');
+  for (const l of LOGICIELS_LICENCE) if (vide(sy.licences?.[l.cle])) ajoute(4, `licence:${l.cle}`, `${l.nom} : installé et licence active ?`);
+  if (vide(sy.image_systeme)) ajoute(4, 'image_systeme', 'Image propre du système sauvegardée ?');
   }
   if (sy.antiskimming === undefined) ajoute(4, 'antiskimming', 'Dispositif anti-skimming présent ?');
   else if (sy.antiskimming && !photo('antiskimming')) ajoute(4, 'photo_antiskimming', 'Photo du dispositif anti-skimming');
+  if (vide(sy.camera)) ajoute(4, 'camera', 'Caméra installée et fonctionnelle ?');
 
   // 5. Clôture
   if (cl.ticket_impossible) { if (vide(cl.motif_ticket)) ajoute(5, 'motif_ticket', 'Pourquoi pas de ticket test'); }

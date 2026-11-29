@@ -4,6 +4,9 @@ import { tonEtat } from '../../domaine/etatPiece';
 import { resumerValidation } from '../../admin/validation';
 import { legendesPhotos } from '../../admin/photos';
 import { derogations } from '../../domaine/completude';
+import { ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE, LOGICIELS_LICENCE, tonSecurite } from '../../domaine/securite';
+
+const libelle = (l: [string, string][], v?: string) => (v ? l.find(([k]) => k === v)?.[1] ?? v : '—');
 const ETATS: Record<string, string> = { Bon: 'Bon', Use: 'Usé', A_remplacer: 'À remplacer', Absent: 'Absent' };
 
 export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi' }: { ficheId: string; retour: () => void; admin: boolean; retourLibelle?: string }) {
@@ -69,7 +72,17 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
       <h2>4. Système</h2>
       <p>Windows {f.systeme.version_windows} · {f.systeme.logiciel} {f.systeme.logiciel_version} · heure {f.systeme.heure_correcte ? 'correcte' : 'INCORRECTE'} · {f.systeme.espace_disque_go} Go libres · anti-skimming : {f.systeme.antiskimming ? 'oui' : 'non'}</p>
       <p>Test interne : {f.systeme.test_interne}</p>
-      <Vignette cible="journal" /><Vignette cible="antiskimming" />
+      <table className="tableau"><tbody>
+        {LOGICIELS_LICENCE.map((l) => {
+          const v = f.systeme.licences?.[l.cle] as string | undefined;
+          return <tr key={l.cle} className={v ? tonSecurite(v).replace('ok', '') : ''}><td>{l.nom}{l.cle === 'antivirus' && f.systeme.antivirus_nom ? ` (${f.systeme.antivirus_nom})` : ''}</td>
+            <td><b>{libelle(ETATS_LICENCE, v)}</b></td></tr>;
+        })}
+        <tr className={f.systeme.image_systeme ? tonSecurite(f.systeme.image_systeme).replace('ok', '') : ''}><td>Image système</td>
+          <td><b>{libelle(ETATS_IMAGE, f.systeme.image_systeme)}</b>{f.systeme.image_detail ? ` — ${f.systeme.image_detail}` : ''}</td></tr>
+        <tr className={f.systeme.camera ? tonSecurite(f.systeme.camera).replace('ok', '') : ''}><td>Caméra</td><td><b>{libelle(ETATS_CAMERA, f.systeme.camera)}</b></td></tr>
+      </tbody></table>
+      <Vignette cible="journal" /><Vignette cible="antiskimming" /><Vignette cible="licences" /><Vignette cible="camera" />
 
       <h2>5. Clôture</h2>
       <p>{f.cloture.gestionnaire_absent ? `Gestionnaire absent : ${f.cloture.motif_absence}` : `Gestionnaire : ${f.cloture.gestionnaire_nom}`}</p>

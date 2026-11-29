@@ -15,7 +15,8 @@ function complete(): FicheComplete {
       id: 'f', dab_id: 'd', consultant_id: 'c', statut: 'brouillon', arrivee_at: '2026-12-01T08:00:00Z',
       identification: { modele: 'ProCash 2050xe', numero_serie: 'SN1' },
       systeme: { version_windows: '10', logiciel: 'ProTopas', logiciel_version: '5.2', heure_correcte: true,
-        espace_disque_go: '40', test_interne: 'Tous OK', antiskimming: false },
+        espace_disque_go: '40', test_interne: 'Tous OK', antiskimming: false,
+        licences: { antivirus: 'actif', atmeye: 'actif', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'ok' },
       cloture: { tension_phase_neutre: '230', tension_neutre_terre: '0,5', gestionnaire_nom: 'M. Ngoma' },
       sans_signature: false, sync: 'a_envoyer',
     },
@@ -104,7 +105,7 @@ test('plaque illisible : le n° de série n’est plus exigé, la photo reste', 
 });
 
 test('système inaccessible : motif exigé, puis seules les questions visibles restent (anti-skimming)', () => {
-  const f = complete(); f.fiche.systeme = { acces_impossible: true, antiskimming: false };
+  const f = complete(); f.fiche.systeme = { acces_impossible: true, antiskimming: false, camera: 'ok' };
   f.photos = f.photos.filter((p) => p.cible !== 'journal');
   expect(cles(f)).toEqual(['4:motif_systeme']);
   f.fiche.systeme.motif_acces = 'Pas de mot de passe';
@@ -147,4 +148,18 @@ test('dérogations listées pour l’administrateur', () => {
 test('fiche ouverte par erreur : terminable sans photo', () => {
   const f = complete(); f.photos = []; f.reponses = []; f.fiche.identification = { visite_impossible: MOTIF_ERREUR };
   expect(cles(f)).toEqual([]);
+});
+
+test('logiciels sous licence, image système et caméra : une réponse est demandée, « non vérifiable » compris', () => {
+  const f = complete(); f.fiche.systeme.licences = { antivirus: 'actif' }; delete f.fiche.systeme.image_systeme; delete f.fiche.systeme.camera;
+  expect(cles(f)).toEqual(['4:licence:atmeye', '4:licence:vynamic_view', '4:image_systeme', '4:camera']);
+  f.fiche.systeme.licences = { antivirus: 'inconnu', atmeye: 'absent', vynamic_view: 'inactive' };
+  f.fiche.systeme.image_systeme = 'inconnu'; f.fiche.systeme.camera = 'inconnu';
+  expect(cles(f)).toEqual([]);
+});
+
+test('système inaccessible : la caméra reste demandée (elle se voit de l’extérieur)', () => {
+  const f = complete(); f.fiche.systeme = { acces_impossible: true, motif_acces: 'DAB éteint', antiskimming: false };
+  f.photos = f.photos.filter((p) => p.cible !== 'journal');
+  expect(cles(f)).toEqual(['4:camera']);
 });

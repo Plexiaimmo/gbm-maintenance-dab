@@ -8,7 +8,7 @@
    1. Identification : modèle, **photo de la plaque**, numéro de série. Si la liste se trompe (marque, code affiché, banque, ville, agence), corrigez dans « La liste est-elle juste ? » ; laissez vide ce qui est juste.
    2. Préventif : chaque point **OK** ou **NOK** ; « Non applicable » est toujours possible, mais sur un point obligatoire il faut dire pourquoi. NOK = commentaire + photo. « Tension secteur et terre » : sans multimètre, touchez « Non applicable ».
    3. Mécanique : chaque module Bon (vert) / Usé (jaune) / À remplacer (rouge) / Absent (noir). Usé ou À remplacer = on touche ce qui est concerné (courroie, rouleaux…), photo, et on choisit les pièces à prévoir dans la liste ; « La pièce n'est pas dans la liste » ne sert qu'en dernier recours.
-   4. Système : versions, heure, disque, **photo du journal d'erreurs**, test interne, anti-skimming.
+   4. Système : versions, heure, disque, **photo du journal d'erreurs**, test interne ; **logiciels sous licence** (antivirus, ATMeye, Vynamic View : licence active, expirée, non installé ou non vérifiable) ; **image propre du système sauvegardée** (où et de quand si vous le savez) ; anti-skimming ; **caméra** (fonctionne, en panne, absente). Photo de l'écran des licences et de la caméra si possible.
    5. Clôture : **photo du ticket test**, nom et **signature du gestionnaire** (ou « Absent ou refus » + motif + photo du site).
 4. **« Terminer la fiche ».** S'il manque quelque chose, la liste s'affiche : touchez une ligne pour y aller.
 5. **Vérifier le bandeau en haut :** « ✓ Tout est envoyé ». Sans réseau, rien n'est perdu : l'envoi se fait tout seul au retour du réseau.

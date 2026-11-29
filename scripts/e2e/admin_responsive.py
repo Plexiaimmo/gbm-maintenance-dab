@@ -8,7 +8,8 @@ OUT = Path(sys.argv[2]); OUT.mkdir(exist_ok=True)
 F = {"id": "f1", "dab_id": "d1", "consultant_id": "u", "statut": "terminee", "arrivee_at": "2026-12-01T08:00:00Z",
      "depart_at": "2026-12-01T08:40:00Z", "arrivee_lat": -4.2655, "arrivee_lng": 15.2429, "arrivee_precision": 8, "gps_motif": None,
      "identification": {"numero_serie": "SN-RELEVE", "modele": "ProCash 2050xe"}, "systeme": {"version_windows": "10", "logiciel": "ProTopas",
-     "logiciel_version": "5.2", "heure_correcte": True, "espace_disque_go": "40", "test_interne": "tous OK", "antiskimming": False},
+     "logiciel_version": "5.2", "heure_correcte": True, "espace_disque_go": "40", "test_interne": "tous OK", "antiskimming": False,
+     "licences": {"antivirus": "actif", "atmeye": "inactive", "vynamic_view": "inconnu"}, "image_systeme": "absente", "camera": "panne"},
      "cloture": {"tension_phase_neutre": "229", "tension_neutre_terre": "0.4", "gestionnaire_nom": "M. Ngoma"}, "sans_signature": False}
 c.DATA.update({
     "profils": [{"role": "admin"}], "fiches": [F],

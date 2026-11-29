@@ -4,6 +4,8 @@ export interface PhotoLegendee { cible: string; url: string; legende: string; ra
 const FIXES: Record<string, [string, number]> = {
   plaque: ['Plaque du numéro de série', 0],
   journal: ["Journal d'erreurs", 3_000_000],
+  licences: ['Écran des licences', 3_000_002],
+  camera: ['Caméra', 3_000_003],
   antiskimming: ['Anti-skimming', 3_000_001],
   ticket: ['Ticket test', 4_000_000],
   signature: ['Signature du gestionnaire', 4_000_001],

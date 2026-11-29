@@ -69,7 +69,7 @@ describe('synthèse des fiches rendues', () => {
     expect(s.modules[1].absent.map((x) => x.code)).toEqual(['DAB-C']);
   });
   it("supporte l'absence de toute fiche", () => {
-    expect(synthese({ fiches: [], reponses: [], etats: [], pieces: [], articles: [] })).toEqual({ nbFiches: 0, ecarts: [], pieces: [], pasOk: [], modules: [] });
+    expect(synthese({ fiches: [], reponses: [], etats: [], pieces: [], articles: [] })).toEqual({ nbFiches: 0, ecarts: [], securite: [], pieces: [], pasOk: [], modules: [] });
   });
 });
 
@@ -104,5 +104,16 @@ describe('écarts avec la base : tout ce que le terrain contredit ou ajoute', ()
     const e = synthese(d([base('a', 'DAB-1', { numero_serie: 'SN-BASE', modele: 'ProCash 2050xe', plaque_illisible: true })],
       [{ fiche_id: 'a', item_id: 'CHK-9', libelle: 'Dépôt', valeur: 'NA', commentaire: 'pas de module' }])).ecarts;
     expect(e[0].lignes).toEqual(['Plaque illisible', 'N/A sur point obligatoire : Dépôt (pas de module)']);
+  });
+});
+
+describe('logiciels, image système et caméra', () => {
+  it('liste par DAB ce qui ne va pas, les DAB en ordre n’apparaissent pas', () => {
+    const g = (id: string, dab: string, systeme: Record<string, unknown>) => ({ ...f(id, dab, 'terminee', '2026-12-02T08:00:00Z'), systeme });
+    const s = synthese({ fiches: [
+      g('a', 'DAB-1', { licences: { antivirus: 'actif', atmeye: 'inactive', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'panne' }),
+      g('b', 'DAB-2', { licences: { antivirus: 'actif', atmeye: 'actif', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'ok' }),
+    ], reponses: [], etats: [], pieces: [], articles: [] });
+    expect(s.securite).toEqual([{ dab: { code: 'DAB-1', ficheId: 'a' }, alertes: ['ATMeye : licence expirée ou inactive', 'Caméra : installée mais ne fonctionne pas'] }]);
   });
 });

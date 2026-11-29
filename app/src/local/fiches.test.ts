@@ -15,7 +15,8 @@ beforeEach(async () => {
 
 async function remplir(id: string) {
   await majFiche(id, {
-    systeme: { version_windows: '10', logiciel: 'P', logiciel_version: '1', heure_correcte: true, espace_disque_go: '5', test_interne: 'OK', antiskimming: false },
+    systeme: { version_windows: '10', logiciel: 'P', logiciel_version: '1', heure_correcte: true, espace_disque_go: '5', test_interne: 'OK', antiskimming: false,
+      licences: { antivirus: 'actif', atmeye: 'actif', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'ok' },
     cloture: { tension_phase_neutre: '230', tension_neutre_terre: '1', gestionnaire_nom: 'G' },
   });
   await repondre(id, 'A', 'OK');

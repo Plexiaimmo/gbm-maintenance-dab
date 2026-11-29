@@ -14,7 +14,7 @@ export function Synthese({ ouvrir, retour }: { ouvrir: (ficheId: string) => void
   useEffect(() => { void charger(); }, []);
   if (erreur) return <p className="page erreur">{erreur}</p>;
   if (!s) return <p className="page">Chargement…</p>;
-  const rien = !s.ecarts.length && !s.pieces.length && !s.pasOk.length && !s.modules.length;
+  const rien = !s.ecarts.length && !s.securite.length && !s.pieces.length && !s.pasOk.length && !s.modules.length;
 
   return (
     <div className="page large synthese">
@@ -29,6 +29,17 @@ export function Synthese({ ouvrir, retour }: { ouvrir: (ficheId: string) => void
           <article key={e.dab.ficheId} className={e.doublon ? 'carte-synthese doublon' : 'carte-synthese'}>
             <div className="carte-tete"><span><b>{e.dab.code}</b>{e.nouveau && <small>nouveau, à vérifier</small>}</span></div>
             <ul className="lignes-ecart">{e.lignes.map((l) => <li key={l}>{l}</li>)}</ul>
+            <Puces dabs={[{ ...e.dab, code: 'Ouvrir la fiche' }]} ouvrir={ouvrir} />
+          </article>
+        ))}</div>
+      </>}
+
+      {s.securite.length > 0 && <>
+        <h2>Logiciels, image système et caméra ({s.securite.length} DAB)</h2>
+        <div className="cartes-synthese">{s.securite.map((e) => (
+          <article key={e.dab.ficheId} className="carte-synthese">
+            <div className="carte-tete"><span><b>{e.dab.code}</b></span><span className="gros-nombre">{e.alertes.length}<small>à traiter</small></span></div>
+            <ul className="lignes-ecart">{e.alertes.map((l) => <li key={l}>{l}</li>)}</ul>
             <Puces dabs={[{ ...e.dab, code: 'Ouvrir la fiche' }]} ouvrir={ouvrir} />
           </article>
         ))}</div>

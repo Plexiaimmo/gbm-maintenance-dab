@@ -1,5 +1,6 @@
 import { CORRECTIONS, type ExportDonnees } from './export';
 import { derogations } from '../domaine/completude';
+import { alertesSecurite } from '../domaine/securite';
 import type { FicheComplete } from '../domaine/types';
 
 export interface DabRef { code: string; ficheId: string }
@@ -10,6 +11,8 @@ export interface Synthese {
   modules: { module: string; use: DabRef[]; aRemplacer: DabRef[]; absent: DabRef[] }[];
   /** Par DAB : ce que le terrain contredit ou ajoute à la base, et les exceptions acceptées. */
   ecarts: { dab: DabRef; lignes: string[]; nouveau: boolean; doublon: boolean }[];
+  /** Par DAB : logiciels sans licence active, image système absente, caméra en défaut. */
+  securite: { dab: DabRef; alertes: string[] }[];
 }
 
 const RENDUES = ['terminee', 'validee'];
@@ -73,6 +76,8 @@ export function synthese(d: ExportDonnees): Synthese {
     lignes.push(...derogations({ fiche: f, reponses: reps } as unknown as FicheComplete, items));
     if (lignes.length) ecarts.push({ dab: ref(f.id), lignes, nouveau: !!f.nouveau, doublon: !!autre });
   }
+  const securite = [...fiches.values()].map((f) => ({ dab: ref(f.id), alertes: alertesSecurite(f.systeme as never) }))
+    .filter((x) => x.alertes.length).sort((a, b) => b.alertes.length - a.alertes.length || parCode(a.dab, b.dab));
   ecarts.sort((a, b) => Number(b.doublon) - Number(a.doublon) || Number(b.nouveau) - Number(a.nouveau) || parCode(a.dab, b.dab));
 
   const trierDabs = <T extends { dabs: DabRef[] }>(l: T[]) => { l.forEach((x) => x.dabs.sort(parCode)); return l; };
@@ -80,6 +85,7 @@ export function synthese(d: ExportDonnees): Synthese {
   return {
     nbFiches: fiches.size,
     ecarts,
+    securite,
     pieces: trierDabs([...pieces.values()]).sort((a, b) => b.quantite - a.quantite || a.designation.localeCompare(b.designation, 'fr')),
     pasOk: trierDabs([...pasOk.values()]).sort((a, b) => b.dabs.length - a.dabs.length || a.libelle.localeCompare(b.libelle, 'fr')),
     modules: [...modules.values()].map((m) => ({ ...m, use: m.use.sort(parCode), aRemplacer: m.aRemplacer.sort(parCode), absent: m.absent.sort(parCode) }))
