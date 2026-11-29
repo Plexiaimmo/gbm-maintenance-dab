@@ -13,7 +13,7 @@ function complete(): FicheComplete {
   return {
     fiche: {
       id: 'f', dab_id: 'd', consultant_id: 'c', statut: 'brouillon', arrivee_at: '2026-12-01T08:00:00Z',
-      identification: { modele: 'ProCash 2050xe', numero_serie: 'SN1' },
+      identification: { modele: 'ProCash 2050xe', numero_serie: 'SN1', liste_juste: true },
       systeme: { version_windows: '10', logiciel: 'ProTopas', logiciel_version: '5.2', heure_correcte: true,
         espace_disque_go: '40', test_interne: 'Tous OK', antiskimming: false,
         licences: { antivirus: 'actif', atmeye: 'actif', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'ok' },
@@ -162,4 +162,22 @@ test('système inaccessible : la caméra reste demandée (elle se voit de l’ex
   const f = complete(); f.fiche.systeme = { acces_impossible: true, motif_acces: 'DAB éteint', antiskimming: false };
   f.photos = f.photos.filter((p) => p.cible !== 'journal');
   expect(cles(f)).toEqual(['4:camera']);
+});
+
+test('identification : il faut dire si la fiche du DAB est juste (un toucher), les corrections restent facultatives', () => {
+  const f = complete(); delete f.fiche.identification.liste_juste;
+  expect(cles(f)).toEqual(['1:liste_juste']);
+  f.fiche.identification.liste_juste = false;
+  expect(cles(f)).toEqual([]);
+});
+
+test('une photo prise au préventif sur un point « pas OK » du même module suffit pour la mécanique', () => {
+  const items = [...ITEMS, item('D1', { module: 'Distributeur' })];
+  const f = complete(); f.reponses.push({ fiche_id: 'f', item_id: 'D1', valeur: 'NOK', commentaire: 'courroie usée', sync: 'a_envoyer' });
+  f.photos.push({ cible: 'item:D1' });
+  f.etats = f.etats.map((e) => (e.module === 'Distributeur' ? { ...e, etat: 'Use' as const, commentaire: 'courroie' } : e));
+  f.pieces = [{ id: 'p', fiche_id: 'f', module: 'Distributeur', pn: '0175', quantite: 1, sync: 'a_envoyer' }];
+  expect(elementsManquants(f, items).map((m) => m.cle)).toEqual([]);
+  f.photos = f.photos.filter((p) => p.cible !== 'item:D1');
+  expect(elementsManquants(f, items).map((m) => m.cle)).toEqual(['photo:D1', 'photo:Distributeur']);
 });

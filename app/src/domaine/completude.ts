@@ -1,5 +1,6 @@
 import { MODULES, type ChecklistItem, type FicheComplete } from './types';
 import { LOGICIELS_LICENCE } from './securite';
+import { moduleDuPoint } from './raccourcis';
 
 export type Manque = { partie: 1 | 2 | 3 | 4 | 5; cle: string; message: string };
 
@@ -27,6 +28,7 @@ export function elementsManquants(f: FicheComplete, items: ChecklistItem[]): Man
   if (vide(id.modele)) ajoute(1, 'modele', 'Modèle exact du DAB');
   if (!photo('plaque')) ajoute(1, 'plaque', 'Photo de la plaque du numéro de série');
   if (vide(id.numero_serie) && !id.plaque_illisible) ajoute(1, 'numero_serie', 'Numéro de série');
+  if (id.liste_juste === undefined) ajoute(1, 'liste_juste', 'La fiche du DAB est-elle juste ?');
 
   // 2. Préventif
   for (const it of items.filter((i) => i.actif && (i.modele === 'Tous' || i.modele === 'Wincor'))) {
@@ -48,7 +50,10 @@ export function elementsManquants(f: FicheComplete, items: ChecklistItem[]): Man
     if (!e) { ajoute(3, `etat:${mod}`, `${mod} : état à choisir`); continue; }
     if (e.etat === 'Use' || e.etat === 'A_remplacer') {
       if (vide(e.commentaire)) ajoute(3, `commentaire:${mod}`, `${mod} : commentaire obligatoire`);
-      if (!photo(`module:${mod}`)) ajoute(3, `photo:${mod}`, `${mod} : photo obligatoire`);
+      // une photo d'un point « pas OK » du même module, prise au préventif, suffit
+      const dejaPhoto = items.some((it) => moduleDuPoint(it) === mod && photo(`item:${it.id}`)
+        && f.reponses.some((r) => r.item_id === it.id && r.valeur === 'NOK'));
+      if (!photo(`module:${mod}`) && !dejaPhoto) ajoute(3, `photo:${mod}`, `${mod} : photo obligatoire`);
       if (!f.pieces.some((p) => p.module === mod && !p.supprimee && p.quantite > 0 && (!vide(p.pn) || !vide(p.pn_libre))))
         ajoute(3, `pieces:${mod}`, `${mod} : indiquer au moins une pièce à prévoir`);
     }
@@ -68,8 +73,8 @@ export function elementsManquants(f: FicheComplete, items: ChecklistItem[]): Man
   for (const l of LOGICIELS_LICENCE) if (vide(sy.licences?.[l.cle])) ajoute(4, `licence:${l.cle}`, `${l.nom} : installé et licence active ?`);
   if (vide(sy.image_systeme)) ajoute(4, 'image_systeme', 'Image propre du système sauvegardée ?');
   }
-  if (sy.antiskimming === undefined) ajoute(4, 'antiskimming', 'Dispositif anti-skimming présent ?');
-  else if (sy.antiskimming && !photo('antiskimming')) ajoute(4, 'photo_antiskimming', 'Photo du dispositif anti-skimming');
+  if (sy.antiskimming === undefined) ajoute(4, 'antiskimming', 'Kit de protection anti-skimming installé ?');
+  else if (sy.antiskimming && !photo('antiskimming')) ajoute(4, 'photo_antiskimming', 'Photo du kit anti-skimming');
   if (vide(sy.camera)) ajoute(4, 'camera', 'Caméra installée et fonctionnelle ?');
 
   // 5. Clôture

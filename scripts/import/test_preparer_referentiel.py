@@ -28,7 +28,8 @@ def test_sn_normalise():
 def test_checklist_actifs():
     r = preparer(FIX)
     ids = {c["id"] for c in r.checklist}
-    assert len(ids) == 33
+    assert len(ids) == 29  # caméra, tension, journaux et test interne : posés ailleurs dans la fiche
+    assert not {"CHK-P110", "CHK-P127", "CHK-P131", "CHK-P132"} & ids
     assert "CHK-C01" not in ids and "CHK-P01" not in ids
     assert "CHK-P115" in ids
 

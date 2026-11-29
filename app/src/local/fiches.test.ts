@@ -19,6 +19,7 @@ async function remplir(id: string) {
       licences: { antivirus: 'actif', atmeye: 'actif', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'ok' },
     cloture: { tension_phase_neutre: '230', tension_neutre_terre: '1', gestionnaire_nom: 'G' },
   });
+  await majPartie(id, 'identification', { liste_juste: true });
   await repondre(id, 'A', 'OK');
   for (const m of MODULES) await db.etats.put({ fiche_id: id, module: m, etat: 'Bon', sync: 'a_envoyer' });
   for (const cible of ['plaque', 'journal', 'ticket', 'multimetre', 'signature'])
@@ -82,4 +83,10 @@ test('un modèle « À vérifier » dans la base n’est pas recopié : le consu
   await db.dab.put({ id: 'd2', code: 'Y', site_id: null, marque: null, modele: 'À vérifier', numero_serie: null, ville: 'Mossaka', origine: 'nouveau_a_verifier' } as never);
   const id = await creerFiche('d2', 'c1', arrivee);
   expect((await db.fiches.get(id))?.identification.modele).toBe('');
+});
+
+test('un DAB que le consultant vient d’ajouter n’a pas de « fiche juste ? » à confirmer', async () => {
+  await db.dab.put({ id: 'd3', code: 'Z', site_id: null, marque: 'Wincor', modele: 'P', numero_serie: null, ville: 'Brazzaville', origine: 'nouveau_a_verifier' } as never);
+  expect((await db.fiches.get(await creerFiche('d3', 'c1', arrivee)))?.identification.liste_juste).toBe(true);
+  expect((await db.fiches.get(await creerFiche('d1', 'c1', arrivee)))?.identification.liste_juste).toBeUndefined();
 });

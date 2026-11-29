@@ -4,7 +4,8 @@ import { db } from '../../local/db';
 import { normaliserSN } from '../../domaine/sn';
 import { majPartie } from '../../local/fiches';
 import { BoutonPhoto } from '../../composants/BoutonPhoto';
-import { Champ, ChoixOuAutre, Exception } from './Commun';
+import { Champ, Choix, ChoixOuAutre, Exception } from './Commun';
+import { SchemaPlaque } from '../../composants/SchemaPlaque';
 import { villesConnues } from '../../domaine/codeDab';
 import { MOTIF_ERREUR } from '../../domaine/completude';
 
@@ -41,22 +42,37 @@ export function Identification({ fiche, dab }: { fiche: Fiche; dab?: Dab }) {
       {id.visite_impossible === undefined && <>
       <h2>Plaque du numéro de série</h2>
       <BoutonPhoto ficheId={fiche.id} cible="plaque" libelle="Photographier la plaque" />
+      <details className="aide-plaque"><summary>À quoi ressemble la plaque ?</summary><SchemaPlaque /></details>
       <Champ libelle="Numéro de série" aide="tel qu'écrit sur la plaque" clavier="sn" valeur={id.numero_serie}
         enregistrer={(v) => maj({ numero_serie: normaliserSN(v) ?? '' })} />
       <Exception libelle="Plaque absente ou illisible" actif={!!id.plaque_illisible} basculer={(v) => maj({ plaque_illisible: v })} />
       {id.plaque_illisible && <p className="consigne">Photographiez quand même l'emplacement de la plaque. Si le n° de série s'affiche à l'écran du DAB, notez-le.</p>}
       <ChoixOuAutre libelle="Modèle exact" valeur={id.modele} enregistrer={(v) => maj({ modele: v })}
         options={[...new Set([dab?.modele, ...MODELES].filter((m) => m && !/vérifier/i.test(m)) as string[])]} />
-      <h2>La liste est-elle juste ?</h2>
-      <p className={marqueInconnue ? 'bandeau-info attention' : 'consigne'}>
-        {marqueInconnue ? 'La marque de ce DAB est inconnue : indiquez-la. ' : ''}Corrigez seulement ce qui est différent de ce que vous voyez sur place.
-      </p>
+      <h2>La fiche du DAB est-elle juste ?</h2>
+      <dl className="fiche-base">
+        <div><dt>Marque</dt><dd>{marqueInconnue ? 'inconnue' : dab?.marque}</dd></div>
+        <div><dt>Code</dt><dd>{dab?.code}{dab?.code_banque ? ` (banque : ${dab.code_banque})` : ''}</dd></div>
+        <div><dt>Banque · agence</dt><dd>{banqueListe ?? '—'} · {agenceListe ?? '—'}</dd></div>
+        <div><dt>Ville</dt><dd>{dab?.ville ?? '—'}</dd></div>
+      </dl>
+      <Choix<boolean> options={[[true, 'Oui, tout est juste'], [false, 'Non, corriger']]} valeur={id.liste_juste} ton={(v) => (v ? 'ok' : 'attention')}
+        choisir={(v) => maj(v ? { liste_juste: true, code_affiche: '', banque: '', agence: '', ville: '', ...(marqueInconnue ? {} : { marque: '' }) } : { liste_juste: false })} />
+      {marqueInconnue && <>
+        <p className="bandeau-info attention">La marque de ce DAB est inconnue : indiquez-la.</p>
       <ChoixOuAutre libelle="Marque" aide={dansListe(marqueInconnue ? null : dab?.marque)} valeur={id.marque} enregistrer={(v) => maj({ marque: v })} options={MARQUES} />
+      </>}
+      {id.liste_juste === false && <>
+        <p className="consigne">Corrigez seulement ce qui est différent de ce que vous voyez sur place.</p>
+        {!marqueInconnue && (
+      <ChoixOuAutre libelle="Marque" aide={dansListe(marqueInconnue ? null : dab?.marque)} valeur={id.marque} enregistrer={(v) => maj({ marque: v })} options={MARQUES} />
+        )}
       <Champ libelle="Code affiché sur le DAB" aide={dansListe(dab?.code)} clavier="sn" valeur={id.code_affiche} enregistrer={(v) => maj({ code_affiche: v.toUpperCase() })} />
       <ChoixOuAutre libelle="Banque" aide={dansListe(banqueListe)} valeur={id.banque} enregistrer={(v) => maj({ banque: v, ...(v ? { agence: '' } : {}) })}
         options={banques.map((b) => b.code).filter((c) => c !== 'TEST')} />
       <ChoixOuAutre libelle="Ville" aide={dansListe(dab?.ville)} valeur={id.ville} enregistrer={(v) => maj({ ville: v })} options={villes} />
       <ChoixOuAutre libelle="Agence" aide={dansListe(agenceListe)} valeur={id.agence} enregistrer={(v) => maj({ agence: v })} options={agencesDeLaBanque} />
+      </>}
       </>}
       <Champ libelle="Autre chose à signaler" aide="facultatif : nom de rue, emplacement, type de DAB (mural, hall, drive)…" multi valeur={id.corrections} enregistrer={(v) => maj({ corrections: v })} />
     </section>

@@ -5,10 +5,15 @@ import { commenter, repondre } from '../../local/fiches';
 import { BoutonPhoto } from '../../composants/BoutonPhoto';
 import { allerVers, vibrer } from '../../lib/tactile';
 import { Champ, ChoixMultiple } from './Commun';
+import { PictoModule } from '../../composants/PictoModule';
+import { itemsSansReponse } from '../../domaine/raccourcis';
 
 const DEFAUTS = ['Sale', 'Usé', 'Cassé', 'Mal fixé', 'Ne fonctionne pas', 'Absent'];
 
-export function Preventif({ ficheId, items, reponses }: { ficheId: string; items: ChecklistItem[]; reponses: Reponse[] }) {
+export function Preventif({ ficheId, items, reponses, photos = [] }: { ficheId: string; items: ChecklistItem[]; reponses: Reponse[]; photos?: string[] }) {
+  // un point reste ouvert tant que sa photo ou son commentaire obligatoire manque, même répondu OK
+  const incomplet = (it: ChecklistItem, r: Reponse) => r.valeur !== 'NA'
+    && ((it.photo_requise && !photos.includes(`item:${it.id}`)) || (it.commentaire_requis && !(r.commentaire ?? '').trim()));
   const modules = [...new Set(items.map((i) => i.module ?? 'Autres'))];
   const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   const ouvrir = (id: string, oui: boolean) => setOuverts((o) => { const n = new Set(o); if (oui) n.add(id); else n.delete(id); return n; });
@@ -29,10 +34,16 @@ export function Preventif({ ficheId, items, reponses }: { ficheId: string; items
         const faits = siens.filter((i) => reponses.some((r) => r.item_id === i.id)).length;
         return (
           <div key={m} className="groupe">
-            <h2 className="groupe-titre">{m}<span className={faits === siens.length ? 'compte fini' : 'compte'}>{faits}/{siens.length}</span></h2>
+            <h2 className="groupe-titre"><PictoModule module={m} />{m}<span className={faits === siens.length ? 'compte fini' : 'compte'}>{faits}/{siens.length}</span></h2>
+            {faits < siens.length && (
+              <button type="button" className="tout-ok" onClick={async () => {
+                vibrer();
+                for (const id of itemsSansReponse(items, reponses, m)) await repondre(ficheId, id, 'OK');
+              }}><Icone nom="coche" />{faits === 0 ? (siens.length > 1 ? `Les ${siens.length} points sont OK` : 'Ce point est OK') : `Le reste (${siens.length - faits}) est OK`}</button>
+            )}
             {siens.map((it) => {
               const r = reponses.find((x) => x.item_id === it.id);
-              if (r && r.valeur !== 'NOK' && !ouverts.has(it.id)) return (
+              if (r && r.valeur !== 'NOK' && !ouverts.has(it.id) && !incomplet(it, r)) return (
                 <article key={it.id} id={`item-${it.id}`} className={`point replie repondu ${r.valeur.toLowerCase()}`}>
                   <span className={`rond-etat ${r.valeur === 'NA' ? 'na' : ''}`} aria-hidden="true"><Icone nom={r.valeur === 'NA' ? 'croix' : 'coche'} /></span>
                   <h3>{it.libelle}{r.valeur === 'NA' && <span className="valeur-repli"> (non applicable)</span>}</h3>

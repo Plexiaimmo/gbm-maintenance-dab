@@ -26,6 +26,8 @@ export interface Identification {
   modele?: string; numero_serie?: string; corrections?: string;
   /** Corrections de la liste relevées sur place ; vide = la liste est juste. */
   marque?: string; code_affiche?: string; banque?: string; agence?: string; ville?: string;
+  /** Réponse à « La fiche du DAB est-elle juste ? » : true = rien à corriger ; false = corrections ci-dessous. */
+  liste_juste?: boolean;
   /** Plaque absente ou illisible : le n° de série n'est plus exigé (la photo de l'emplacement reste). */
   plaque_illisible?: boolean;
   /** Motif quand le relevé ne peut pas être fait (DAB retiré, accès refusé…) : seule une photo du site est alors exigée. */

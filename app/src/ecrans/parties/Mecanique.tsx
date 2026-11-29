@@ -1,3 +1,6 @@
+import { Icone } from '../../composants/Icone';
+import { PictoModule } from '../../composants/PictoModule';
+import { modulesSansEtat } from '../../domaine/raccourcis';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { MODULES, type Article, type Etat, type EtatModule, type Piece } from '../../domaine/types';
@@ -59,22 +62,28 @@ function AjoutPiece({ ficheId, module }: { ficheId: string; module: string }) {
   );
 }
 
-export function Mecanique({ ficheId, etats, pieces }: { ficheId: string; etats: EtatModule[]; pieces: Piece[] }) {
+export function Mecanique({ ficheId, etats, pieces, photosPreventif = [] }: { ficheId: string; etats: EtatModule[]; pieces: Piece[]; photosPreventif?: string[] }) {
   const articles = useLiveQuery(() => db.articles.toArray(), []) ?? [];
   const nomPiece = (p: Piece) => { const a = p.pn ? articles.find((x) => x.pn === p.pn) : undefined; return a?.designation ? `${a.designation} (${a.pn})` : p.pn ?? p.pn_libre; };
   return (
     <section>
+      {modulesSansEtat(etats).length > 0 && (
+        <button type="button" className="tout-ok" onClick={async () => { vibrer(); for (const m of modulesSansEtat(etats)) await definirEtat(ficheId, m, 'Bon'); }}>
+          <Icone nom="coche" />{etats.length ? `Les ${modulesSansEtat(etats).length} autres modules sont en bon état` : 'Tous les modules sont en bon état'}
+        </button>
+      )}
       {MODULES.map((m) => {
         const e = etats.find((x) => x.module === m);
         const abime = e?.etat === 'Use' || e?.etat === 'A_remplacer';
         return (
           <article key={m} id={`module-${m}`} className={`point ${classeCarte(e?.etat)}`}>
-            <h3>{m}</h3>
+            <h3><PictoModule module={m} taille={24} />{m}</h3>
             <Choix<Etat> options={ETATS} valeur={e?.etat} choisir={(v) => definirEtat(ficheId, m, v)}
               ton={tonEtat} />
             {abime && <>
               <ChoixMultiple libelle="Ce qui est usé ou à remplacer" valeur={e?.commentaire} enregistrer={(v) => definirEtat(ficheId, m, e!.etat, v)}
                 options={['Courroie', 'Rouleaux', 'Capteur', 'Tête', 'Câble', 'Carte électronique']} />
+              {photosPreventif.includes(m) && <p className="consigne">Photo déjà prise au préventif : une autre est facultative.</p>}
               <BoutonPhoto ficheId={ficheId} cible={`module:${m}`} />
               <p className="champ-libelle">Pièces à prévoir</p>
               <ul className="pieces">{pieces.filter((p) => p.module === m && !p.supprimee).map((p) => (

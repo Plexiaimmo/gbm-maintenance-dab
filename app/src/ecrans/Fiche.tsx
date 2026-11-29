@@ -15,6 +15,8 @@ import { recapitulatif } from '../domaine/tournee';
 import { Icone } from '../composants/Icone';
 import { lirePartie, memoriserPartie } from '../local/navigation';
 import { LogoBanque } from '../composants/Logos';
+import { moduleDuPoint } from '../domaine/raccourcis';
+import { MODULES } from '../domaine/types';
 
 const PARTIES = ['Identification', 'Préventif', 'Mécanique', 'Système', 'Clôture'];
 
@@ -85,8 +87,10 @@ export function Fiche({ ficheId, retour, apresTerminer }: { ficheId: string; ret
       {fc.fiche.statut === 'renvoyee' && fc.fiche.motif_renvoi && <p className="bandeau-info alerte">À reprendre : {fc.fiche.motif_renvoi}</p>}
       <fieldset className="fiche-contenu" disabled={lectureSeule}>
         {partie === 1 && <Identification fiche={fc.fiche} dab={dab} />}
-        {partie === 2 && <Preventif ficheId={ficheId} items={items} reponses={fc.reponses} />}
-        {partie === 3 && <Mecanique ficheId={ficheId} etats={fc.etats} pieces={fc.pieces} />}
+        {partie === 2 && <Preventif ficheId={ficheId} items={items} reponses={fc.reponses} photos={fc.photos.map((p) => p.cible)} />}
+        {partie === 3 && <Mecanique ficheId={ficheId} etats={fc.etats} pieces={fc.pieces}
+          photosPreventif={MODULES.filter((m) => items.some((it) => moduleDuPoint(it) === m && fc.photos.some((p) => p.cible === `item:${it.id}`)
+            && fc.reponses.some((r) => r.item_id === it.id && r.valeur === 'NOK')))} />}
         {partie === 4 && <Systeme fiche={fc.fiche} />}
         {partie === 5 && <Cloture fiche={fc.fiche} recap={recapitulatif(fc, items, new Map(articles.map((a) => [a.pn, a.designation ?? a.pn])))} />}
       </fieldset>

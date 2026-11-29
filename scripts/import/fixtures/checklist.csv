@@ -16,7 +16,7 @@ CHK-P106,Préventive,60,Station chip et têtes R/W,OUI,Tous,Lecteur carte,Nettoy
 CHK-P107,Préventive,70,Test lecture carte,OUI,Tous,Lecteur carte,Tester la lecture piste et puce avec une carte test.,NON,NON,OUI
 CHK-P108,Préventive,80,Clavier EPP et touches de fonction,OUI,Tous,Panneau frontal,Nettoyer la surface du clavier EPP ; tester toutes les touches PIN et les touches de fonction.,NON,NON,OUI
 CHK-P109,Préventive,90,Écran et vitre de protection,OUI,Tous,Panneau frontal,Nettoyer l'écran / LCD et la vitre de protection ; vérifier l'affichage.,NON,NON,OUI
-CHK-P110,Préventive,100,Caméra frontale,NON,Tous,Panneau frontal,Nettoyer la caméra et vérifier son fonctionnement (N/A si absente).,NON,NON,OUI
+CHK-P110,Préventive,100,Caméra frontale,NON,Tous,Panneau frontal,Nettoyer la caméra et vérifier son fonctionnement (N/A si absente).,NON,NON,NON
 CHK-P111,Préventive,110,Photosensors du module de distribution,OUI,Tous,Distributeur,Dépoussiérer tous les photosensors (stacker et séparateur) ; retirer restes de papier et poussière. Photo après nettoyage.,OUI,NON,OUI
 CHK-P112,Préventive,120,Courroies et rouleaux,OUI,Tous,Distributeur,Courroies mobiles et centrées sur les rouleaux dans les deux sens (roue verte sur Wincor) ; axes et rouleaux non endommagés ; pas d'usure.,NON,NON,OUI
 CHK-P113,Préventive,130,Fixation séparateur / stacker,OUI,Tous,Distributeur,"Séparateur et stacker en bonne position, vis serrées sur le châssis ; pièces mobiles en bon état.",NON,NON,OUI
@@ -29,14 +29,14 @@ CHK-P119,Préventive,190,Contrôle des cassettes,OUI,Tous,Cassettes,Retirer les 
 CHK-P120,Préventive,200,Chariot de pression,OUI,Tous,Cassettes,Vérifier la fixation du chariot de pression ; ajuster si nécessaire.,NON,NON,OUI
 CHK-P121,Préventive,210,Cassette rejet,OUI,Tous,Cassettes,Nettoyer les rollers à l'alcool ; vérifier que la roue dentée est bien fixée.,NON,NON,OUI
 CHK-P122,Préventive,220,Nettoyage imprimante reçu,OUI,Tous,Imprimantes,Retirer résidus de papier et de ruban ; dépoussiérer les photosensors ; nettoyer l'axe de la tête (ND9x / TP07 / NP06 sur Wincor).,NON,NON,OUI
-CHK-P123,Préventive,230,Qualité d'impression,OUI,Tous,Imprimantes,Imprimer un ticket test. Barre thermique à remplacer → NOK et déclarer la pièce.,NON,NON,OUI
+CHK-P123,Préventive,230,Qualité d'impression,OUI,Tous,Imprimantes,Imprimer un ticket test (sa photo se prend en Clôture). Barre thermique à remplacer → Pas OK et déclarer la pièce.,NON,NON,OUI
 CHK-P124,Préventive,240,Imprimante journal,NON,Tous,Imprimantes,Même nettoyage que l'imprimante reçu (N/A si journal électronique uniquement).,NON,NON,OUI
 CHK-P125,Préventive,250,Amortisseurs de portes,OUI,Tous,Généralités,Contrôler le fonctionnement des amortisseurs de portes.,NON,NON,OUI
 CHK-P126,Préventive,260,Masses et câbles,OUI,Tous,Généralités,Contrôler les connexions de masse et des câbles ; aucun câble endommagé.,NON,NON,OUI
-CHK-P127,Préventive,270,Tension secteur et terre,NON,Tous,Généralités,"Si vous avez un multimètre : mesurer phase-neutre et neutre-terre, noter les valeurs en commentaire, photo du multimètre. Sinon, touchez « Non applicable ».",OUI,OUI,OUI
+CHK-P127,Préventive,270,Tension secteur et terre,NON,Tous,Généralités,"Si vous avez un multimètre : mesurer phase-neutre et neutre-terre, noter les valeurs en commentaire, photo du multimètre. Sinon, touchez « Non applicable ».",OUI,OUI,NON
 CHK-P128,Préventive,280,Serrures et contacts de porte,OUI,Tous,Généralités,Contrôler le bon fonctionnement des serrures et des contacts.,NON,NON,OUI
 CHK-P129,Préventive,290,Onduleur (UPS),NON,Tous,Généralités,Vérifier l'état de la batterie et la bascule sur onduleur (N/A si absent).,NON,NON,OUI
-CHK-P130,Préventive,300,Anti-skimming,OUI,Tous,Sécurité,"Vérifier l'absence de dispositif étranger sur le lecteur, le clavier et la façade.",NON,NON,OUI
-CHK-P131,Préventive,310,Journaux d'erreurs,OUI,Tous,Logiciel,Consulter les erreurs récentes ; vérifier date / heure système et espace disque.,NON,NON,OUI
-CHK-P132,Préventive,320,Test interne des modules,OUI,Tous,Test final,Lancer le test interne de chaque module (si disponible) ; noter en commentaire les modules en erreur.,NON,NON,OUI
-CHK-P133,Préventive,330,Sensibilisation du gestionnaire,OUI,Tous,Test final,"Rappeler : air comprimé au moins 1 fois / 20 jours, billets conformes, retrait des cartes ou objets coincés. Noter le nom du gestionnaire.",NON,OUI,OUI
+CHK-P130,Préventive,300,Aucun dispositif frauduleux (skimmer),OUI,Tous,Sécurité,"Vérifier qu'aucun dispositif étranger n'est posé sur le lecteur, le clavier ou la façade. Le kit de protection anti-skimming se renseigne en Système.",NON,NON,OUI
+CHK-P131,Préventive,310,Journaux d'erreurs,OUI,Tous,Logiciel,Consulter les erreurs récentes ; vérifier date / heure système et espace disque.,NON,NON,NON
+CHK-P132,Préventive,320,Test interne des modules,OUI,Tous,Test final,Lancer le test interne de chaque module (si disponible) ; noter en commentaire les modules en erreur.,NON,NON,NON
+CHK-P133,Préventive,330,Sensibilisation du gestionnaire,OUI,Tous,Test final,"Rappeler : air comprimé au moins 1 fois / 20 jours, billets conformes, retrait des cartes ou objets coincés. Le nom du gestionnaire se note en Clôture.",NON,NON,OUI
