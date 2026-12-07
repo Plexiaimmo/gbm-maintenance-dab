@@ -16,6 +16,7 @@ import { useSynchro } from './sync/useSynchro';
 import { Suivi } from './ecrans/admin/Suivi';
 import { FicheDetail } from './ecrans/admin/FicheDetail';
 import { Synthese } from './ecrans/admin/Synthese';
+import { Aide } from './composants/Aide';
 import { chargerExport } from './admin/donnees';
 import { lireEcran, memoriserEcran } from './local/navigation';
 
@@ -32,6 +33,7 @@ export default function App() {
   const [menu, setMenu] = useState(false);
   const [depuisSynthese, setDepuisSynthese] = useState(false);
   const [fileValidation, setFileValidation] = useState<string[]>([]);
+  const [aide, setAide] = useState(false);
   const [nom, setNom] = useState<string>(() => localStorage.getItem('nom') ?? '');
   useEffect(() => { if (session) setReconnexion(false); }, [session]);
   // L'écran courant survit à un rechargement ; une fiche disparue (supprimée) ramène à la liste.
@@ -86,6 +88,7 @@ export default function App() {
     {menu && (
       <div className="menu" role="menu">
         {versSuivi && <button role="menuitem" onClick={() => { setMenu(false); setEcran({ nom: 'suivi' }); }}>Suivi des fiches</button>}
+        <button role="menuitem" onClick={() => { setMenu(false); setAide(true); }}>Aide</button>
         <button role="menuitem" onClick={() => { setMenu(false); setQuitter(true); }}>Déconnexion</button>
       </div>
     )}
@@ -121,7 +124,8 @@ export default function App() {
       {ecran.nom === 'liste' && <ListeDab ouvrir={ouvrirDab} nouveau={(code) => setEcran({ nom: 'nouveau', code })} nom={nom} actions={actionsAccueil} />}
       {ecran.nom === 'nouveau' && <NouveauDab codeInitial={ecran.code} consultantId={moi} cree={(dabId) => setEcran({ nom: 'arrivee', dabId })} annuler={() => setEcran({ nom: 'liste' })} />}
       {ecran.nom === 'arrivee' && <Arrivee dabId={ecran.dabId} consultantId={moi} ouverte={(ficheId) => setEcran({ nom: 'fiche', ficheId })} annuler={() => setEcran({ nom: 'liste' })} />}
-      {ecran.nom === 'fiche' && <Fiche ficheId={ecran.ficheId} retour={() => setEcran({ nom: 'liste' })} apresTerminer={() => { setEcran({ nom: 'liste' }); void synchro.lancer(); }} />}
+      {ecran.nom === 'fiche' && <Fiche ficheId={ecran.ficheId} retour={() => setEcran({ nom: 'liste' })} apresTerminer={() => { setEcran({ nom: 'liste' }); void synchro.lancer(); }} aide={() => setAide(true)} />}
+      {aide && <Aide fermer={() => setAide(false)} />}
     </>
   );
 }

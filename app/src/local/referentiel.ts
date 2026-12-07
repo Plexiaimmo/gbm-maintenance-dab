@@ -34,5 +34,24 @@ export async function chargerReferentiel(client: SupabaseClient): Promise<{ dab:
       }
     }
   });
+  await retirerFichesOrphelines();
   return { dab: lus.dab.length };
+}
+
+/** Fiches dont le DAB n'existe plus (essais supprimés côté serveur) : retirées de la tablette, mais seulement
+ *  si tout a déjà été envoyé et si la fiche a plus de 12 h ; la moindre saisie en attente garde la fiche entière. */
+async function retirerFichesOrphelines() {
+  const enfants = [db.reponses, db.etats, db.pieces, db.photos] as unknown as (typeof db.photos)[];
+  for (const f of await db.fiches.toArray()) {
+    if (await db.dab.get(f.dab_id)) continue;
+    if (f.sync !== 'envoye') continue;
+    if (Date.now() - Date.parse(f.arrivee_at) < 12 * 3600_000) continue; // DAB peut-être tout juste créé sur le terrain
+    let enAttente = false;
+    for (const t of enfants) if (await t.where('fiche_id').equals(f.id).filter((x) => x.sync !== 'envoye').count()) enAttente = true;
+    if (enAttente) continue;
+    await db.transaction('rw', [db.fiches, ...enfants], async () => {
+      for (const t of enfants) await t.where('fiche_id').equals(f.id).delete();
+      await db.fiches.delete(f.id);
+    });
+  }
 }

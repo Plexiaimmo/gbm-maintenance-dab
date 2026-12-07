@@ -48,3 +48,23 @@ test('une liste de DAB vide (compte mal configuré) ne vide jamais la tablette',
   expect(await db.dab.count()).toBe(3);
   expect(await db.checklist.count()).toBe(1);
 });
+
+test('une fiche entièrement envoyée dont le DAB a été retiré du serveur (essai) disparaît de la tablette', async () => {
+  await db.fiches.bulkPut([
+    { id: 'essai', dab_id: 'dab-retire', statut: 'brouillon', sync: 'envoye', arrivee_at: '2026-11-25T10:00:00Z' },
+    { id: 'garde', dab_id: 'dab-retire-2', statut: 'brouillon', sync: 'envoye', arrivee_at: '2026-11-25T10:00:00Z' },
+    { id: 'vraie', dab_id: 'd1', statut: 'brouillon', sync: 'envoye', arrivee_at: '2026-11-25T10:00:00Z' },
+    // DAB créé sur le terrain il y a un instant, pas encore revenu dans la liste du serveur : jamais retiré
+    { id: 'recente', dab_id: 'dab-tout-neuf', statut: 'terminee', sync: 'envoye', arrivee_at: new Date().toISOString() },
+  ] as never);
+  await db.photos.bulkPut([
+    { id: 'p1', fiche_id: 'essai', cible: 'plaque', sync: 'envoye' },
+    { id: 'p2', fiche_id: 'garde', cible: 'plaque', sync: 'a_envoyer' }, // pas encore envoyée : on ne perd rien
+  ] as never);
+  await db.reponses.put({ fiche_id: 'essai', item_id: 'A', valeur: 'OK', sync: 'envoye' } as never);
+  await chargerReferentiel(client as never);
+  expect((await db.fiches.toArray()).map((f) => f.id).sort()).toEqual(['garde', 'recente', 'vraie']);
+  expect(await db.photos.get('p1')).toBeUndefined();
+  expect(await db.reponses.count()).toBe(0);
+  expect(await db.photos.get('p2')).toBeDefined();
+});

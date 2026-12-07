@@ -2,11 +2,13 @@
 
 **Avant de partir :** tablette chargée, application « Relevé DAB » ouverte au moins une fois avec du réseau ce jour-là.
 
-1. **Choisir le DAB** dans la liste (recherche par code, agence, banque). DAB absent ? Bouton « ➕ DAB absent de la liste ».
+**Cette aide** s'ouvre à tout moment : bouton **?** en haut d'une fiche, ou menu ☰ → Aide sur la liste.
+
+1. **Choisir le DAB** dans la liste (recherche par code, agence, banque). DAB absent ? Bouton « Nouveau DAB » (voir « Le DAB n'est pas dans la liste »).
 2. **Devant le DAB : « Je suis arrivé ».** L'heure et la position sont enregistrées automatiquement.
 3. **Remplir les 5 parties** dans l'ordre (onglets en haut ; « N à faire » ou ✓) :
    1. Identification : **photo de la plaque** (« À quoi ressemble la plaque ? » montre quoi chercher), numéro de série, modèle. Puis « La fiche du DAB est-elle juste ? » : **Oui** en un toucher, ou **Non, corriger** pour changer la marque, le code affiché, la banque, la ville ou l'agence.
-   2. Préventif : **« Les N points sont OK »** en tête de chaque groupe valide d'un coup ce qui est bon ; touchez d'abord **Pas OK** sur ce qui ne va pas. Chaque point peut aussi se répondre un par un : « Non applicable » est toujours possible, mais sur un point obligatoire il faut dire pourquoi. NOK = commentaire + photo. « Tension secteur et terre » : sans multimètre, touchez « Non applicable ».
+   2. Préventif : **« Les N points sont OK »** en tête de chaque groupe valide d'un coup ce qui est bon ; touchez d'abord **Pas OK** sur ce qui ne va pas. Chaque point peut aussi se répondre un par un : « Non applicable » est toujours possible, mais sur un point obligatoire il faut dire pourquoi. Pas OK = on touche le problème (sale, usé, cassé…) et une photo.
    3. Mécanique : **« Tous les modules sont en bon état »** en un toucher, après avoir marqué les modules abîmés ; sinon chaque module Bon (vert) / Usé (jaune) / À remplacer (rouge) / Absent (noir). Usé ou À remplacer = on touche ce qui est concerné (courroie, rouleaux…), photo (inutile si elle a déjà été prise au préventif sur ce module), et on choisit les pièces à prévoir dans la liste ; « La pièce n'est pas dans la liste » ne sert qu'en dernier recours.
    4. Système, en trois groupes (Logiciel et versions, Diagnostic, Sécurité) : versions, heure, disque, **photo du journal d'erreurs**, test interne ; **logiciels sous licence** (antivirus, ATMeye, Vynamic View : licence active, expirée, non installé ou non vérifiable) ; **image propre du système sauvegardée** (où et de quand si vous le savez) ; anti-skimming ; **caméra** (fonctionne, en panne, absente). Photo de l'écran des licences et de la caméra si possible.
    5. Clôture : **photo du ticket test**, nom et **signature du gestionnaire** (ou « Absent ou refus » + motif + photo du site).

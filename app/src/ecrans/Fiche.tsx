@@ -20,7 +20,7 @@ import { MODULES } from '../domaine/types';
 
 const PARTIES = ['Identification', 'Préventif', 'Mécanique', 'Système', 'Clôture'];
 
-export function Fiche({ ficheId, retour, apresTerminer }: { ficheId: string; retour: () => void; apresTerminer: () => void }) {
+export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: string; retour: () => void; apresTerminer: () => void; aide?: () => void }) {
   const [partie, setPartie] = useState(() => lirePartie(ficheId));
   const [manquesAffiches, setManquesAffiches] = useState<Manque[] | null>(null);
   const [encours, setEncours] = useState(false);
@@ -66,6 +66,7 @@ export function Fiche({ ficheId, retour, apresTerminer }: { ficheId: string; ret
             <strong>{dab?.code}</strong>
             <span>{[site?.nom ?? dab?.agence_saisie, dab?.ville].filter(Boolean).join(', ')}{dab?.modele ? `. ${dab.modele}` : ''}</span>
           </div>
+          {aide && <button className="rond aide-bouton" onClick={aide} aria-label="Aide">?</button>}
           <div className="fiche-compte">
             {lectureSeule ? <><b className="pret">Validée</b><span>lecture seule</span></>
               : manques.length ? <><b>{manques.length}</b><span>à faire</span></> : <><b className="pret">Prête</b><span>tout est rempli</span></>}
