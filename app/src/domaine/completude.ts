@@ -19,7 +19,8 @@ export function elementsManquants(f: FicheComplete, items: ChecklistItem[]): Man
   const { identification: id, systeme: sy, cloture: cl } = f.fiche;
 
   // Relevé impossible (DAB retiré, accès refusé…) : le motif et une photo du site suffisent.
-  if (!vide(id.visite_impossible)) {
+  if (id.visite_impossible !== undefined) {
+    if (vide(id.visite_impossible)) { ajoute(1, 'motif_visite', 'Pourquoi le relevé est impossible (motif)'); return m; }
     if (id.visite_impossible !== MOTIF_ERREUR && !photo('visite_impossible')) ajoute(1, 'photo_visite_impossible', 'Photo du site (relevé impossible)');
     return m;
   }

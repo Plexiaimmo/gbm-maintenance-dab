@@ -117,3 +117,14 @@ describe('logiciels, image système et caméra', () => {
     expect(s.securite).toEqual([{ dab: { code: 'DAB-1', ficheId: 'a' }, alertes: ['ATMeye : licence expirée ou inactive', 'Caméra : installée mais ne fonctionne pas'] }]);
   });
 });
+
+describe('fiche ouverte par erreur', () => {
+  it('ne remplace pas la vraie fiche du DAB dans la synthèse', () => {
+    const vraie = { ...f('v', 'DAB-1', 'validee', '2026-12-02T08:00:00Z') };
+    const erreur = { ...f('e', 'DAB-1', 'terminee', '2026-12-03T08:00:00Z'), identification: { visite_impossible: 'Fiche ouverte par erreur (mauvais DAB)' } };
+    const s = synthese({ fiches: [vraie, erreur], reponses: [{ fiche_id: 'v', item_id: 'X', libelle: 'Ventilateurs', valeur: 'NOK', commentaire: 'bruit' }],
+      etats: [], pieces: [], articles: [] });
+    expect(s.nbFiches).toBe(1);
+    expect(s.pasOk.map((p) => p.dabs[0].ficheId)).toEqual(['v']);
+  });
+});

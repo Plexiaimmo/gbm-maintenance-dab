@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { chargerDetail, renvoyer, valider } from '../../admin/donnees';
 import { tonEtat } from '../../domaine/etatPiece';
 import { resumerValidation } from '../../admin/validation';
-import { verdictFiche } from '../../admin/verdict';
+import { envoiIncomplet, verdictFiche } from '../../admin/verdict';
 import { legendesPhotos } from '../../admin/photos';
 import { derogations } from '../../domaine/completude';
 import { ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE, LOGICIELS_LICENCE, tonSecurite } from '../../domaine/securite';
@@ -28,16 +28,22 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
   const agir = async (f2: () => Promise<void>) => { try { await f2(); await charger(); } catch (e) { setErreur((e as Error).message); } };
   const toutes = legendesPhotos(d.photos, d.items);
   const exceptions = derogations({ fiche: f, reponses: d.reponses } as never, d.items);
+  const incomplet = f.statut === 'terminee' ? envoiIncomplet({ fiche: f, reponses: d.reponses, etats: d.etats, pieces: d.pieces, photos: d.photos, items: d.items }) : [];
   const verdict = verdictFiche({ fiche: f, dab, signal: d.signal, reponses: d.reponses, items: d.items });
   const duree = f.depart_at ? Math.round((Date.parse(f.depart_at) - Date.parse(f.arrivee_at)) / 60000) : null;
 
   return (
     <div className="page large detail">
       {agrandie && <div className="loupe" onClick={() => setAgrandie(undefined)}><img src={agrandie} alt="" /></div>}
-      <div className="entete"><button className="petit" onClick={retour}>{retourLibelle}</button><h1>{dab.code} — {dab.sites?.nom ?? dab.agence_saisie}</h1>{dab.origine === 'nouveau_a_verifier' && <span className="statut brouillon">Nouveau DAB, à vérifier</span>}</div>
-      <p>Statut : <b>{({ brouillon: 'En cours', terminee: 'À valider', validee: 'Validée', renvoyee: 'Renvoyée' } as Record<string, string>)[f.statut]}</b> · Arrivée {new Date(f.arrivee_at).toLocaleString('fr-FR')} · {duree !== null ? `${duree} min sur place` : 'non terminée'}
+      <div className="entete"><button className="petit" onClick={retour}>{retourLibelle}</button><button className="petit" onClick={() => void charger()}>Actualiser</button><h1>{dab.code} — {dab.sites?.nom ?? dab.agence_saisie}</h1>{dab.origine === 'nouveau_a_verifier' && <span className="statut brouillon">Nouveau DAB, à vérifier</span>}</div>
+      <p>Statut : <b>{({ brouillon: 'En cours', terminee: 'À valider', validee: 'Validée', renvoyee: 'Renvoyée' } as Record<string, string>)[f.statut]}</b> · Arrivée {new Date(f.arrivee_at).toLocaleString('fr-FR', { timeZone: 'Africa/Brazzaville' })} · {duree !== null ? `${duree} min sur place` : 'non terminée'}
         {f.sans_signature && <b className="alerte"> · sans signature</b>}</p>
-      {f.statut === 'terminee' && (verdict.conforme
+      {incomplet.length > 0 && (
+        <div className="verdict nok" role="alert"><b>Envoi incomplet : ne validez pas encore.</b> La tablette n'a pas encore tout envoyé
+          ({incomplet.length} élément{incomplet.length > 1 ? 's' : ''}). Attendez qu'elle retrouve le réseau, puis « Actualiser ».
+          <ul>{incomplet.map((x) => <li key={x}>{x}</li>)}</ul></div>
+      )}
+      {f.statut === 'terminee' && incomplet.length === 0 && (verdict.conforme
         ? <p className="verdict ok"><b>Conforme</b> : rien de particulier à vérifier, vous pouvez valider.</p>
         : <div className="verdict attention"><b>À vérifier : {verdict.points.length} point{verdict.points.length > 1 ? 's' : ''}</b><ul>{verdict.points.map((x) => <li key={x}>{x}</li>)}</ul></div>)}
       {suivante && f.statut !== 'terminee' && (
@@ -109,12 +115,12 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
       )}
 
       <h2>Historique</h2>
-      <ul>{d.historique.map((h: any) => <li key={h.id}>{new Date(h.at).toLocaleString('fr-FR')} — {h.action}{h.details?.apres ? ` → ${h.details.apres}` : ''}{h.details?.motif ? ` (${h.details.motif})` : ''}</li>)}</ul>
+      <ul>{d.historique.map((h: any) => <li key={h.id}>{new Date(h.at).toLocaleString('fr-FR', { timeZone: 'Africa/Brazzaville' })} — {h.action}{h.details?.apres ? ` → ${h.details.apres}` : ''}{h.details?.motif ? ` (${h.details.motif})` : ''}</li>)}</ul>
 
       {admin && f.statut === 'terminee' && (
         <div className="actions">
-          <button className="principal" onClick={() => agir(async () => setCompteRendu(resumerValidation(await valider(ficheId, true))))}>Valider et mettre à jour le DAB (SN, modèle, marque, code, banque, agence, GPS)</button>
-          <button onClick={() => agir(async () => { await valider(ficheId, false); setCompteRendu(undefined); })}>Valider sans modifier le DAB</button>
+          <button className="principal" disabled={incomplet.length > 0} onClick={() => agir(async () => setCompteRendu(resumerValidation(await valider(ficheId, true))))}>Valider et mettre à jour le DAB (SN, modèle, marque, code, banque, agence, GPS)</button>
+          <button disabled={incomplet.length > 0} onClick={() => agir(async () => { await valider(ficheId, false); setCompteRendu(undefined); })}>Valider sans modifier le DAB</button>
           <label>Motif du renvoi au consultant<textarea value={motif} onChange={(e) => setMotif(e.target.value)} /></label>
           <button disabled={!motif.trim()} onClick={() => agir(() => renvoyer(ficheId, motif))}>Renvoyer la fiche</button>
         </div>

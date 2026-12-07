@@ -57,6 +57,10 @@ describe('alertes', () => {
     const a = calculerAlertes({ ...base, donnees: d([fiche('1', { nouveau: true }), fiche('2', { statut: 'renvoyee' })]) });
     expect(a.filter((x) => x.niveau === 'bleu').map((x) => x.cle)).toEqual(['nouveau:1', 'renvoyee:2']);
   });
+  it('une fiche renvoyée que le consultant reprend n’est pas une « fiche ouverte depuis trop longtemps »', () => {
+    const a = calculerAlertes({ ...base, donnees: d([fiche('1', { statut: 'brouillon', arrivee_at: '2026-12-03T08:00:00Z', motif_renvoi: 'Photo floue' })]) });
+    expect(a.map((x) => x.cle)).toEqual([]);
+  });
   it('une alerte marquée « Traité » disparaît, et une fiche validée ne déclenche plus rien', () => {
     const donnees = d([fiche('1', { douteux: true, raisons: ['GPS à 900 m du site'] }), fiche('2', { statut: 'validee', douteux: true, raisons: ['x'] })]);
     expect(calculerAlertes({ ...base, donnees }).map((x) => x.cle)).toEqual(['douteux:1']);

@@ -129,7 +129,7 @@ test('visite impossible : seuls le motif et une photo du site sont exigés', () 
   f.photos = [{ cible: 'visite_impossible' }];
   expect(cles(f)).toEqual([]);
   f.fiche.identification.visite_impossible = '  ';
-  expect(cles(f).length).toBeGreaterThan(5); // motif vide = fiche normale
+  expect(cles(f)).toEqual(['1:motif_visite']); // activé sans motif : seul le motif est demandé
 });
 
 test('dérogations listées pour l’administrateur', () => {
@@ -180,4 +180,9 @@ test('une photo prise au préventif sur un point « pas OK » du même module su
   expect(elementsManquants(f, items).map((m) => m.cle)).toEqual([]);
   f.photos = f.photos.filter((p) => p.cible !== 'item:D1');
   expect(elementsManquants(f, items).map((m) => m.cle)).toEqual(['photo:D1', 'photo:Distributeur']);
+});
+
+test('relevé impossible activé sans motif : il ne manque que le motif (pas les rubriques masquées)', () => {
+  const f = complete(); f.fiche.identification = { visite_impossible: '' }; f.photos = [{ cible: 'visite_impossible' }];
+  expect(cles(f)).toEqual(['1:motif_visite']);
 });

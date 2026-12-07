@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { db } from './db';
 import { chargerFicheComplete, creerFiche, majFiche, majPartie, repondre, terminerFiche } from './fiches';
 import { MODULES, type ChecklistItem } from '../domaine/types';
+import { enregistrerPhoto } from '../photos/stockage';
 
 const ITEMS: ChecklistItem[] = [{ id: 'A', ordre: 1, libelle: 'A', module: 'PC', consigne: '', obligatoire: true,
   modele: 'Tous', photo_requise: false, commentaire_requis: false, actif: true }];
@@ -89,4 +90,18 @@ test('un DAB que le consultant vient d’ajouter n’a pas de « fiche juste ? �
   await db.dab.put({ id: 'd3', code: 'Z', site_id: null, marque: 'Wincor', modele: 'P', numero_serie: null, ville: 'Brazzaville', origine: 'nouveau_a_verifier' } as never);
   expect((await db.fiches.get(await creerFiche('d3', 'c1', arrivee)))?.identification.liste_juste).toBe(true);
   expect((await db.fiches.get(await creerFiche('d1', 'c1', arrivee)))?.identification.liste_juste).toBeUndefined();
+});
+
+test('fiche renvoyée où seule une photo est reprise : « Terminer » la remet bien « terminée », avec l’heure de départ d’origine', async () => {
+  const id = await creerFiche('d1', 'c1', arrivee); await remplir(id);
+  expect(await terminerFiche(id, ITEMS, depart)).toEqual([]);
+  await db.fiches.update(id, { statut: 'renvoyee', motif_renvoi: 'Photo de la plaque floue', sync: 'envoye' });
+  await enregistrerPhoto(id, 'plaque', new Blob(['x']), { lireHeure: async () => null, compresser: async (b) => b });
+  const f1 = await db.fiches.get(id);
+  expect(f1?.statut).toBe('brouillon'); // la reprise est visible dès la nouvelle photo
+  expect(f1?.sync).toBe('a_envoyer');
+  expect(await terminerFiche(id, ITEMS, async () => ({ at: '2026-12-03T15:00:00.000Z', lat: -4.2, lng: 15.2 }))).toEqual([]);
+  const f2 = await db.fiches.get(id);
+  expect(f2?.statut).toBe('terminee');
+  expect(f2?.depart_at).toBe('2026-12-01T10:05:00.000Z'); // la visite d'origine n'est pas allongée de deux jours
 });

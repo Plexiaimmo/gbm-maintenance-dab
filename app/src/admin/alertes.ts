@@ -55,7 +55,8 @@ export function calculerAlertes(e: EntreeAlertes): Alerte[] {
       detail: f.raisons.filter((x) => !x.startsWith('GPS non comparable')).join(' · ') });
     if (s.ecarts.some((x) => x.dab.ficheId === f.id && x.doublon)) a.push({ cle: `doublon:${f.id}`, niveau: 'rouge', titre: 'Numéro de série en double', ...ref(f),
       detail: s.ecarts.find((x) => x.dab.ficheId === f.id)!.lignes.find((l) => l.startsWith('Même n° de série')) });
-    if (f.statut === 'brouillon' && minutes(Date.parse(f.arrivee_at), now) > r.fiche_ouverte_max_minutes)
+    // une fiche renvoyée puis reprise par le consultant n'est pas « ouverte depuis l'arrivée » : on ne la compte pas
+    if (f.statut === 'brouillon' && !f.motif_renvoi && minutes(Date.parse(f.arrivee_at), now) > r.fiche_ouverte_max_minutes)
       a.push({ cle: `ouverte:${f.id}`, niveau: 'rouge', titre: `Fiche ouverte depuis ${duree(minutes(Date.parse(f.arrivee_at), now))}`, ...ref(f) });
   }
   for (const x of e.refus) a.push({ cle: `refus:${x.id}`, niveau: 'rouge', titre: 'Envoi refusé par le serveur', at: x.at,

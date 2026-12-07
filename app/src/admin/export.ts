@@ -1,3 +1,4 @@
+import { synthese } from './synthese';
 import { alertesSecurite, ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE } from '../domaine/securite';
 import { derogations } from '../domaine/completude';
 import * as XLSX from 'xlsx';
@@ -51,14 +52,8 @@ export function construireClasseur(d: ExportDonnees): XLSX.WorkBook {
       'À traiter (logiciels, image, caméra)': alertesSecurite(f.systeme as never).join(' · ') };
   })), 'Systeme');
   XLSX.utils.book_append_sheet(wb, feuille(d.fiches.map((f) => ({ DAB: f.dab_code, ...f.cloture }))), 'Cloture');
-  const parPn = new Map<string, { q: number; dabs: Set<string> }>();
-  for (const p of d.pieces) {
-    const k = p.pn ?? p.pn_libre ?? '?';
-    const e = parPn.get(k) ?? { q: 0, dabs: new Set() };
-    e.q += p.quantite; e.dabs.add(code(p.fiche_id)); parPn.set(k, e);
-  }
-  XLSX.utils.book_append_sheet(wb, feuille([...parPn].map(([pn, e]) => ({ PN: pn,
-    'Désignation': d.articles.find((a) => a.pn === pn)?.designation ?? '(saisie libre)', 'Quantité totale': e.q,
-    'Nombre de DAB': e.dabs.size }))), 'Pieces_a_prevoir');
+  // mêmes règles que « À signaler » : la dernière fiche rendue de chaque DAB, hors fiches ouvertes par erreur
+  XLSX.utils.book_append_sheet(wb, feuille(synthese(d).pieces.map((p) => ({ PN: p.pn ?? '(saisie libre)', 'Désignation': p.designation,
+    'Quantité totale': p.quantite, 'Nombre de DAB': p.dabs.length }))), 'Pieces_a_prevoir');
   return wb;
 }

@@ -1,4 +1,4 @@
-import { derogations } from '../domaine/completude';
+import { derogations, elementsManquants } from '../domaine/completude';
 import { alertesSecurite } from '../domaine/securite';
 import { CORRECTIONS } from './export';
 
@@ -17,4 +17,19 @@ export function verdictFiche(e: { fiche: Obj; dab: Obj; signal?: { douteux: bool
     ...(e.fiche.sans_signature ? ['Sans signature du gestionnaire'] : []),
   ];
   return { conforme: points.length === 0, points };
+}
+
+/** Ce qui manque sur la copie du SERVEUR, avec les règles de la tablette : non vide = la tablette n'a pas encore tout envoyé
+ *  (ou une saisie s'est perdue). Une fiche dans cet état ne doit pas être validée. */
+export function envoiIncomplet(d: { fiche: Obj; reponses: Obj[]; etats: Obj[]; pieces: Obj[]; photos: { cible: string }[]; items: Obj[] }): string[] {
+  const items = d.items.filter((i) => i.actif !== false && (!i.modele || i.modele === 'Tous' || i.modele === 'Wincor'));
+  const fc = {
+    fiche: { ...d.fiche, identification: d.fiche.identification ?? {}, systeme: d.fiche.systeme ?? {}, cloture: d.fiche.cloture ?? {} },
+    reponses: d.reponses.map((r) => ({ ...r, commentaire: r.commentaire ?? undefined })),
+    etats: d.etats.map((e) => ({ ...e, commentaire: e.commentaire ?? undefined })),
+    pieces: d.pieces.filter((p) => !p.supprimee),
+    photos: d.photos.map((p) => ({ cible: p.cible })),
+    signature: d.photos.some((p) => p.cible === 'signature'),
+  };
+  return elementsManquants(fc as never, items as never).map((m) => m.message);
 }

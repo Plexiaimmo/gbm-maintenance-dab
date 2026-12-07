@@ -36,7 +36,7 @@ export async function chargerDetail(id: string) {
     supabase.from('historique_fiches').select('*').eq('fiche_id', id).order('at').then(verifier),
     supabase.from('v_fiches_signaux').select('*').eq('fiche_id', id).maybeSingle().then(verifier),
     supabase.from('dab').select('*, sites(nom, lat, lng)').eq('id', fiche.dab_id).single().then(verifier),
-    supabase.from('checklist_items').select('id, libelle, module, ordre, obligatoire').order('ordre').then(verifier),
+    supabase.from('checklist_items').select('id, libelle, module, ordre, obligatoire, photo_requise, commentaire_requis, modele, actif').order('ordre').then(verifier),
   ]) as any[];
   const chemins = (photos as { storage_path: string }[]).map((p) => p.storage_path);
   const urls = chemins.length ? verifier(await supabase.storage.from('photos').createSignedUrls(chemins, 3600)) as { path: string; signedUrl: string }[] : [];
@@ -85,7 +85,8 @@ export async function chargerTableauDeBord() {
     supabase.from('refus_sync').select('id, table_nom, cle, motif, at').order('at').then(verifier),
     supabase.from('alertes_traitees').select('cle').then(verifier),
     supabase.from('parametres').select('cle, valeur').then(verifier),
-    supabase.from('fiches').select('maj_at').order('maj_at', { ascending: false }).limit(1).then(verifier),
+    // seules les fiches en cours ou rendues bougent par la tablette (une validation ou un renvoi de l'admin aussi changent maj_at)
+    supabase.from('fiches').select('maj_at').in('statut', ['brouillon', 'terminee']).order('maj_at', { ascending: false }).limit(1).then(verifier),
     supabase.from('photos').select('recu_at').order('recu_at', { ascending: false }).limit(1).then(verifier),
   ]) as [Awaited<ReturnType<typeof chargerExport>>, Awaited<ReturnType<typeof chargerSuivi>>, any[], { cle: string }[], { cle: string; valeur: string }[], any[], any[]];
   const dates = [derniereFiche[0]?.maj_at, dernierePhoto[0]?.recu_at].filter(Boolean) as string[];

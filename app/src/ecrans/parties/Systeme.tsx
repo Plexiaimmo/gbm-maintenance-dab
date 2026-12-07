@@ -46,7 +46,7 @@ export function Systeme({ fiche }: { fiche: Fiche }) {
         <Titre nom="Logiciel" texte="Logiciel et versions" />
         <ChoixOuAutre libelle="Version de Windows" options={WINDOWS} valeur={s.version_windows} enregistrer={(v) => maj({ version_windows: v })} />
         <ChoixOuAutre libelle="Logiciel applicatif" options={LOGICIELS} valeur={s.logiciel} enregistrer={(v) => maj({ logiciel: v })} />
-        <Champ libelle="Version du logiciel" clavier="nombre" valeur={s.logiciel_version} enregistrer={(v) => maj({ logiciel_version: v })} />
+        <Champ libelle="Version du logiciel" aide="par exemple 5.2 SP4" valeur={s.logiciel_version} enregistrer={(v) => maj({ logiciel_version: v })} />
         <OuiNon libelle="Date et heure système correctes ?" valeur={s.heure_correcte} enregistrer={(v) => maj({ heure_correcte: v })} />
         <Champ libelle="Espace disque libre" clavier="nombre" chiffres suffixe="Go" valeur={s.espace_disque_go} enregistrer={(v) => maj({ espace_disque_go: v })} />
 

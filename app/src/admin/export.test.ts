@@ -40,3 +40,12 @@ test('onglet Fiches : DAB nouveau signalé et corrections proposées sur place',
   expect(ligne['Nouveau DAB']).toBe('OUI');
   expect(ligne['Corrections proposées']).toBe('Marque : NCR ; Code affiché : BGFI-07 ; Banque : BGFI ; Agence : Poto-Poto');
 });
+
+test('pièces à prévoir : seule la dernière fiche rendue de chaque DAB compte (pas les brouillons ni les fiches ouvertes par erreur)', () => {
+  const e: ExportDonnees = { ...d,
+    fiches: [fiche('f1', 'DAB-1'), { ...fiche('f2', 'DAB-2'), statut: 'brouillon' },
+      { ...fiche('f3', 'DAB-1'), arrivee_at: '2026-12-02T08:00:00Z', identification: { visite_impossible: 'Fiche ouverte par erreur (mauvais DAB)' } }],
+    pieces: [...d.pieces, { fiche_id: 'f3', module: 'Distributeur', pn: '0175', pn_libre: null, quantite: 5 }] };
+  const lignes = XLSX.utils.sheet_to_json<Record<string, unknown>>(construireClasseur(e).Sheets.Pieces_a_prevoir);
+  expect(lignes).toEqual([{ PN: '0175', 'Désignation': 'Courroie', 'Quantité totale': 2, 'Nombre de DAB': 1 }]);
+});

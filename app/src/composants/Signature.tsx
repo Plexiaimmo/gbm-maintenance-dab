@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import SignaturePad from 'signature_pad';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../local/db';
+import { toucherFiche } from '../local/fiches';
 
 export function Signature({ ficheId }: { ficheId: string }) {
   const toile = useRef<HTMLCanvasElement>(null);
@@ -26,6 +27,7 @@ export function Signature({ ficheId }: { ficheId: string }) {
       id: existante?.id ?? crypto.randomUUID(), fiche_id: ficheId, cible: 'signature', donnees: await blob.arrayBuffer(), type: 'image/png',
       prise_at: null, prise_tablette_at: new Date().toISOString(), sync: 'a_envoyer', televersee: false,
     });
+    await toucherFiche(ficheId);
   }
 
   return (

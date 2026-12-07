@@ -8,8 +8,12 @@ async function toucher(id: string, patch: Partial<Fiche> = {}) {
   const f = await db.fiches.get(id);
   if (!f) throw new Error('Fiche introuvable');
   if (f.statut === 'validee') throw new Error('Fiche validée : elle ne peut plus être modifiée');
-  await db.fiches.update(id, { ...patch, sync: 'a_envoyer', ...(f.statut === 'renvoyee' ? { statut: 'brouillon' } : {}) });
+  // la reprise d'une fiche renvoyée la remet en brouillon, sauf si le geste lui-même la termine
+  await db.fiches.update(id, { ...(f.statut === 'renvoyee' ? { statut: 'brouillon' } : {}), ...patch, sync: 'a_envoyer' });
 }
+
+/** Une photo ou une signature compte comme une modification de la fiche (reprise d'une fiche renvoyée comprise). */
+export const toucherFiche = (id: string) => toucher(id);
 
 export async function creerFiche(dabId: string, consultantId: string, a: Arrivee): Promise<string> {
   const dab = await db.dab.get(dabId);
@@ -79,7 +83,8 @@ export async function terminerFiche(id: string, items: ChecklistItem[], depart: 
   const fc = await chargerFicheComplete(id);
   const manques = elementsManquants(fc, items);
   if (manques.length) return manques;
-  const d = await depart();
+  // une fiche reprise après un renvoi garde l'heure de départ de la visite (sinon la visite semblerait durer des jours)
+  const d = fc.fiche.depart_at ? { at: fc.fiche.depart_at, lat: fc.fiche.depart_lat ?? null, lng: fc.fiche.depart_lng ?? null } : await depart();
   await toucher(id, { statut: 'terminee', depart_at: d.at, depart_lat: d.lat ?? null, depart_lng: d.lng ?? null,
     sans_signature: sansSignature(fc) });
   return [];

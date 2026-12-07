@@ -1,5 +1,5 @@
 import { CORRECTIONS, type ExportDonnees } from './export';
-import { derogations } from '../domaine/completude';
+import { derogations, estAbandonnee } from '../domaine/completude';
 import { alertesSecurite } from '../domaine/securite';
 import type { FicheComplete } from '../domaine/types';
 
@@ -22,7 +22,7 @@ const parCode = (a: DabRef, b: DabRef) => a.code.localeCompare(b.code, 'fr');
  *  Seule la dernière fiche rendue (à valider ou validée) de chaque DAB compte. */
 export function synthese(d: ExportDonnees): Synthese {
   const derniere = new Map<string, ExportDonnees['fiches'][number]>();
-  for (const f of d.fiches.filter((x) => RENDUES.includes(x.statut))) {
+  for (const f of d.fiches.filter((x) => RENDUES.includes(x.statut) && !estAbandonnee(x as never))) {
     const actuelle = derniere.get(f.dab_code);
     if (!actuelle || f.arrivee_at > actuelle.arrivee_at) derniere.set(f.dab_code, f);
   }

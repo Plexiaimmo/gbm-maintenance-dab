@@ -68,3 +68,18 @@ test('une fiche entièrement envoyée dont le DAB a été retiré du serveur (es
   expect(await db.reponses.count()).toBe(0);
   expect(await db.photos.get('p2')).toBeDefined();
 });
+
+test('un DAB créé sur le terrain et déjà envoyé, mais pas encore dans la liste lue au même moment, reste visible', async () => {
+  await db.dab.put({ id: 'neuf', code: 'BGFI-BZV-MARCHE-1', origine: 'nouveau_a_verifier', sync: 'envoye' } as never);
+  await db.fiches.put({ id: 'f-neuf', dab_id: 'neuf', statut: 'brouillon', sync: 'a_envoyer', arrivee_at: new Date().toISOString() } as never);
+  await chargerReferentiel(client as never); // la liste du serveur ne contient pas encore « neuf »
+  expect(await db.dab.get('neuf')).toBeDefined();
+});
+
+test('un DAB d’essai de la liste de référence, supprimé du serveur, disparaît avec sa vieille fiche d’essai', async () => {
+  await db.dab.put({ id: 'essai', code: 'TEST-PNR-01', origine: 'reference' } as never);
+  await db.fiches.put({ id: 'f-essai', dab_id: 'essai', statut: 'brouillon', sync: 'envoye', arrivee_at: '2026-11-25T13:00:00Z' } as never);
+  await chargerReferentiel(client as never);
+  expect(await db.dab.get('essai')).toBeUndefined();
+  expect(await db.fiches.get('f-essai')).toBeUndefined();
+});

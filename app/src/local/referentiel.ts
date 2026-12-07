@@ -20,12 +20,17 @@ export async function chargerReferentiel(client: SupabaseClient): Promise<{ dab:
   // Un serveur qui ne renvoie aucun DAB ni aucun point de contrôle = compte mal configuré : on garde la tablette telle quelle.
   if (!lus.dab.length || !lus.checklist_items.length)
     throw new Error('Le serveur ne renvoie aucun DAB : compte à vérifier par Yousri. La liste de la tablette est conservée.');
-  await db.transaction('rw', TABLES.map(([, locale]) => db.table(locale)), async () => {
+  await db.transaction('rw', [...TABLES.map(([, locale]) => db.table(locale)), db.fiches], async () => {
     for (const [distante, locale] of TABLES) {
       const t = db.table(locale);
       if (locale === 'dab') {
         // garder les DAB ajoutés sur la tablette et pas encore acceptés par le serveur (en attente ou refusés)
         const enAttente = await t.where('sync').anyOf('a_envoyer', 'rejete').toArray();
+        // et ceux créés sur le terrain qu'une fiche utilise alors que la liste du serveur, lue pendant l'envoi, ne les a pas encore
+        const surServeur = new Set((lus[distante] as { id: string }[]).map((x) => x.id));
+        const utilises = new Set((await db.fiches.toArray()).map((f) => f.dab_id));
+        for (const x of await t.toArray() as { id: string; origine?: string }[])
+          if (x.origine === 'nouveau_a_verifier' && utilises.has(x.id) && !surServeur.has(x.id) && !enAttente.some((e: { id: string }) => e.id === x.id)) enAttente.push(x);
         await t.clear();
         await t.bulkPut([...lus[distante], ...enAttente]);
       } else {

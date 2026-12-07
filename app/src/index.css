@@ -421,3 +421,4 @@ input::placeholder, textarea::placeholder { color: var(--discret); }
 .aide-corps { max-width: 760px; margin: 0 auto; padding: 8px 24px 64px; font-size: 1.05rem; line-height: 1.55; }
 .aide-corps h2 { margin: 28px 0 8px; } .aide-corps li { margin: 6px 0; } .aide-corps ol ol { margin-top: 4px; }
 .fiche-haut .aide-bouton { font-size: 1.3rem; font-weight: 700; }
+.verdict.nok { background: var(--nok-pale); color: var(--nok-texte); }

@@ -139,6 +139,8 @@ test('fiche validée par l\'admin : ses éléments encore en attente sont mis de
   expect(cl.lignes.photos?.size ?? 0).toBe(0);
   expect((await db.photos.get('p1'))?.sync).toBe('rejete');
   expect(r.restants).toBe(0);
+  // l'administrateur en est averti : rien ne reste coincé en silence sur la tablette
+  expect([...(cl.lignes.refus_sync?.values() ?? [])]).toContainEqual({ table_nom: 'photos', cle: 'p1', motif: 'Fiche déjà validée' });
 });
 
 test('renvoi de l\'admin pendant une modification locale : le renvoi n\'est pas écrasé', async () => {

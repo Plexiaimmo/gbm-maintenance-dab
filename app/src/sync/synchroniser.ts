@@ -148,8 +148,12 @@ async function recupererStatuts(client: SupabaseClient) {
       await db.fiches.update(s.id, { statut: 'validee', sync: 'envoye' });
       // une fiche validée n'accepte plus de modifications : ce qui restait à envoyer est mis de côté
       for (const t of [db.reponses, db.etats, db.pieces, db.photos] as unknown as (typeof db.photos)[])
-        for (const cle of await t.where('fiche_id').equals(s.id).filter((x) => x.sync === 'a_envoyer').primaryKeys())
+        for (const cle of await t.where('fiche_id').equals(s.id).filter((x) => x.sync === 'a_envoyer').primaryKeys()) {
           await mettreDeCote(t, cle, 'Fiche déjà validée');
+          // l'administrateur doit le savoir : il a validé une fiche dont tout n'était pas arrivé
+          try { await client.from('refus_sync').upsert([{ table_nom: t.name, cle: cleTexte(cle), motif: 'Fiche déjà validée' }], { onConflict: 'consultant_id,table_nom,cle' }); }
+          catch { /* sans gravité */ }
+        }
     }
     // le renvoi l'emporte sur une fiche « terminée » de la tablette, même modifiée depuis : sinon l'envoi l'écraserait
     else if (s.statut === 'renvoyee' && f.statut === 'terminee') await db.fiches.update(s.id, { statut: 'renvoyee', motif_renvoi: s.motif_renvoi });
