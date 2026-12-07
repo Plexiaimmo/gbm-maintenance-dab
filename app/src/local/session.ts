@@ -13,18 +13,37 @@ export const oublierUtilisateur = () => { localStorage.removeItem(CLE); localSto
  *  rafraîchie (hors ligne). Seule une déconnexion volontaire l'oublie. */
 export function utilisateurCourant(session: Session | null): Utilisateur | null {
   if (session?.user) { memoriserUtilisateur(session.user.id); return { id: session.user.id }; }
-  const id = localStorage.getItem(CLE);
-  return id ? { id } : null;
+  return utilisateurMemorise();
 }
+
+/** Le dernier utilisateur connecté sur la tablette, lu sur place : sa mémorisation, ou à défaut la session
+ *  gardée par Supabase (tablette connectée avant que la mémorisation existe). Aucun appel réseau. */
+export function utilisateurMemorise(): Utilisateur | null {
+  const id = localStorage.getItem(CLE);
+  if (id) return { id };
+  for (let i = 0; i < localStorage.length; i++) {
+    const cle = localStorage.key(i);
+    if (!cle || !/^sb-.+-auth-token$/.test(cle)) continue;
+    try {
+      const u = (JSON.parse(localStorage.getItem(cle) ?? '') as { user?: { id?: unknown } }).user?.id;
+      if (typeof u === 'string' && u) { memoriserUtilisateur(u); return { id: u }; }
+    } catch { /* contenu illisible : ignoré */ }
+  }
+  return null;
+}
+
+/** Attente maximale du serveur au démarrage : passé ce délai, l'application s'ouvre avec ce que la tablette sait. */
+export const DELAI_DEMARRAGE_MS = 3_000;
 
 export function useSession(): { session: Session | null; utilisateur: Utilisateur | null; pret: boolean } {
   const [session, setSession] = useState<Session | null>(null);
   // Un utilisateur déjà connecté sur cette tablette n'attend pas le serveur (hors ligne, le rafraîchissement peut durer).
-  const [pret, setPret] = useState(() => !!localStorage.getItem(CLE));
+  const [pret, setPret] = useState(() => !!utilisateurMemorise());
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setPret(true); }).catch(() => setPret(true));
+    const filet = setTimeout(() => setPret(true), DELAI_DEMARRAGE_MS);
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setPret(true); }).catch(() => setPret(true)).finally(() => clearTimeout(filet));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+    return () => { clearTimeout(filet); data.subscription.unsubscribe(); };
   }, []);
   return { session, utilisateur: utilisateurCourant(session), pret };
 }

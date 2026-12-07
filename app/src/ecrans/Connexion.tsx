@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { LogoGbm } from '../composants/Logos';
+import { avecDelaiMax, messageConnexion } from '../local/connexion';
 
 export function Connexion() {
   const [email, setEmail] = useState('');
@@ -11,9 +12,12 @@ export function Connexion() {
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     setEncours(true); setErreur('');
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: mdp });
-    setEncours(false);
-    if (error) setErreur(navigator.onLine ? 'E-mail ou mot de passe incorrect.' : 'Pas de réseau : la première connexion demande Internet.');
+    try {
+      const { error } = await avecDelaiMax(supabase.auth.signInWithPassword({ email: email.trim(), password: mdp }));
+      if (error) setErreur(messageConnexion(error, navigator.onLine));
+    } catch (e) {
+      setErreur(messageConnexion(e as { status?: number }, navigator.onLine));
+    } finally { setEncours(false); }
   }
 
   return (

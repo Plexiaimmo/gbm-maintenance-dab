@@ -37,3 +37,16 @@ test("déconnexion : l'écran mémorisé est oublié, le suivant ne tombe pas su
   expect(lireEcran()).toEqual({ nom: 'liste' });
   expect(lirePartie('F9')).toBe(1);
 });
+
+test('tablette déjà connectée avant la mémorisation : l\'utilisateur est lu dans la session gardée, sans attendre le serveur', async () => {
+  const { utilisateurMemorise } = await import('./session');
+  localStorage.setItem('sb-abc-auth-token', JSON.stringify({ access_token: 'x', user: { id: 'u5' } }));
+  expect(utilisateurMemorise()).toEqual({ id: 'u5' });
+  expect(utilisateurCourant(null)).toEqual({ id: 'u5' });
+});
+
+test('aucune trace de connexion : pas d\'utilisateur', async () => {
+  const { utilisateurMemorise } = await import('./session');
+  localStorage.setItem('sb-abc-auth-token', 'pas du json');
+  expect(utilisateurMemorise()).toBeNull();
+});
