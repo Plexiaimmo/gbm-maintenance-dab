@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculerAlertes, heureCongo, journee, lireReglages } from './alertes';
+import { calculerAlertes, fichesIncompletes, heureCongo, journee, lireReglages, niveauParFiche, regrouperAlertes } from './alertes';
 import type { ExportDonnees } from './export';
 
 const R = lireReglages([]);
@@ -76,6 +76,11 @@ describe('journée et fin de tournée', () => {
     expect(j).toMatchObject({ faitsAujourdhui: 1, objectif: 3, dureeMoyenneMin: 90, inactifMin: 10,
       enCours: { ficheId: '3', dabCode: 'DAB-3', depuisMin: 40 } });
   });
+  it('aujourd’hui : durée moyenne du jour (pas de toute la tournée) et visites douteuses du jour', () => {
+    const j = journee({ donnees: d([fiche('1', { douteux: true }), fiche('2', { depart_at: '2026-12-04T13:00:00Z', arrivee_at: '2026-12-04T09:00:00Z' })]),
+      restants: 10, derniereActivite: null, maintenant: LUNDI_14H, reglages: R });
+    expect(j).toMatchObject({ dureeMoyenneMin: 180, dureeMoyenneJourMin: 120, douteuxAujourdhui: 1 });
+  });
   it('fin prévue au rythme de 3 par jour, jours ouvrés seulement', () => {
     // lundi 14 h, 1 fait aujourd'hui : encore 2 aujourd'hui, puis 3 par jour → 10 restants = lun (2) + mar, mer (6) + jeu (2)
     const j = journee({ donnees: d([fiche('1')]), restants: 10, derniereActivite: null, maintenant: LUNDI_14H, reglages: R });
@@ -89,5 +94,67 @@ describe('journée et fin de tournée', () => {
     const j = journee({ donnees: d(f), restants: 6, derniereActivite: null, maintenant: LUNDI_14H, reglages: R });
     expect(j.rythmeReel).toBe(2);
     expect(j.finRythmeReel).toBe('2026-12-10');
+  });
+});
+
+describe('regroupement par DAB', () => {
+  const al = (cle: string, niveau: 'rouge' | 'orange' | 'bleu', ficheId?: string, titre = cle) => ({ cle, niveau, titre, ficheId, dabCode: ficheId ? `DAB-${ficheId}` : undefined });
+  it('une seule carte par DAB, au niveau le plus grave, avec toutes ses raisons ; les alertes sans DAB restent seules', () => {
+    const g = regrouperAlertes([al('douteux:1', 'rouge', '1', 'Visite douteuse'), al('refus:x', 'rouge', undefined, 'Envoi refusé'),
+      al('verifier:1', 'orange', '1', '3 points à vérifier'), al('nouveau:1', 'bleu', '1', 'Nouveau DAB'), al('attente:2', 'orange', '2', 'En attente')]);
+    expect(g.map((x) => [x.niveau, x.dabCode ?? '-', x.alertes.map((a) => a.titre)])).toEqual([
+      ['rouge', 'DAB-1', ['Visite douteuse', '3 points à vérifier', 'Nouveau DAB']],
+      ['rouge', '-', ['Envoi refusé']],
+      ['orange', 'DAB-2', ['En attente']],
+    ]);
+  });
+  it('le niveau d’un DAB ne tient compte que de ses propres alertes (pas de celles sans DAB)', () => {
+    const n = niveauParFiche([al('refus:x', 'rouge'), al('silence:j', 'rouge'), al('attente:2', 'orange', '2')]);
+    expect(n.get('2')).toBe('orange');
+    expect(n.get(undefined as never)).toBeUndefined();
+    expect(n.size).toBe(1);
+  });
+});
+
+describe('envoi incomplet dans le suivi', () => {
+  const items = [{ id: 'A', libelle: 'Point A', obligatoire: true, photo_requise: false, commentaire_requis: false, modele: 'Tous', actif: true, module: 'PC', ordre: 1 }];
+  const modules = ['Lecteur de carte', 'EPP', 'Écran', 'Distributeur', 'Cassettes', 'Imprimantes', 'PC', 'Portes / serrures', 'Onduleur'];
+  const ok = (id: string) => fiche(id, { identification: { numero_serie: `SN${id}`, modele: 'ProCash', liste_juste: true },
+    systeme: { version_windows: '10', logiciel: 'P', logiciel_version: '1', heure_correcte: true, espace_disque_go: '9', test_interne: 'Tous OK', antiskimming: false,
+      licences: { antivirus: 'actif', atmeye: 'actif', vynamic_view: 'actif' }, image_systeme: 'sauvegardee', camera: 'ok' }, cloture: { gestionnaire_nom: 'X' } });
+  const donnees = (photosF2: string[]): ExportDonnees => ({
+    fiches: [ok('1'), ok('2')], items,
+    reponses: ['1', '2'].map((f) => ({ fiche_id: f, item_id: 'A', libelle: 'Point A', valeur: 'OK' })),
+    etats: ['1', '2'].flatMap((f) => modules.map((m) => ({ fiche_id: f, module: m, etat: 'Bon' }))), pieces: [], articles: [],
+    photos: [...['plaque', 'journal', 'ticket', 'signature'].map((cible) => ({ fiche_id: '1', cible })), ...photosF2.map((cible) => ({ fiche_id: '2', cible }))],
+  });
+  it('une fiche « à valider » dont la tablette n’a pas tout envoyé est signalée, avec ce qui manque', () => {
+    const a = calculerAlertes({ ...base, donnees: donnees(['plaque', 'journal']) });
+    expect(a.map((x) => x.cle)).toEqual(['incomplet:2']);
+    expect(a[0].titre).toBe('Envoi incomplet : ne pas valider (2 éléments pas encore reçus)');
+    expect(a[0].lignes).toEqual(['Photo du ticket test', 'Signature du gestionnaire']);
+    expect(fichesIncompletes(donnees(['plaque', 'journal']))).toEqual(new Set(['2']));
+  });
+  it('sans la liste des photos (ancien chargement), rien n’est signalé', () => {
+    const d = donnees([]); delete d.photos;
+    expect(calculerAlertes({ ...base, donnees: d })).toEqual([]);
+  });
+});
+
+describe('refus d’envoi lisibles', () => {
+  const d = { ...base, donnees: { fiches: [fiche('7', { dab_code: 'BGFI-BZV-ZANDO' })], reponses: [], etats: [], pieces: [], articles: [] } as ExportDonnees };
+  it('le refus est rattaché à la fiche et à son DAB, avec un motif en clair', () => {
+    const a = calculerAlertes({ ...d, refus: [
+      { id: 'r1', table_nom: 'photos', cle: 'p1', motif: 'Payload too large', at: '2026-12-07T09:00:00Z', fiche_id: '7' },
+      { id: 'r2', table_nom: 'reponses', cle: '7|A', motif: 'new row violates row-level security policy', at: '2026-12-07T09:00:00Z' },
+    ] }).filter((x) => x.cle.startsWith('refus'));
+    expect(a.map((x) => [x.ficheId, x.dabCode, x.titre, x.detail])).toEqual([
+      ['7', 'BGFI-BZV-ZANDO', 'Photo refusée par le serveur', 'Fichier trop lourd. La photo reste sur la tablette : demandez au consultant de la reprendre.'],
+      ['7', 'BGFI-BZV-ZANDO', 'Réponse refusée par le serveur', 'Accès refusé par le serveur (fiche peut-être déjà validée).'],
+    ]);
+  });
+  it('arrivé après la validation : on le dit simplement', () => {
+    const [x] = calculerAlertes({ ...d, refus: [{ id: 'r3', table_nom: 'photos', cle: 'p9', motif: 'Fiche déjà validée', at: '2026-12-07T09:00:00Z', fiche_id: '7' }] }).filter((y) => y.cle.startsWith('refus'));
+    expect(x.detail).toBe('Arrivé après la validation de la fiche : rouvrez-la (Renvoyer) si cet élément compte.');
   });
 });

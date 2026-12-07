@@ -1,22 +1,31 @@
 import { derogations, elementsManquants } from '../domaine/completude';
 import { alertesSecurite } from '../domaine/securite';
 import { CORRECTIONS } from './export';
+import { baseConnue, precise } from './synthese';
+
+const pareil = (a: unknown, b: unknown) => String(a ?? '').trim().toLowerCase().replace(/\s+/g, ' ') === String(b ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 type Obj = Record<string, any>;
 /** Ce que l'administrateur doit regarder avant de valider une fiche ; « conforme » s'il n'y a rien. */
-export function verdictFiche(e: { fiche: Obj; dab: Obj; signal?: { douteux: boolean; raisons: string[] } | null; reponses: Obj[]; items: Obj[] }) {
+export function verdictFiche(e: { fiche: Obj; dab: Obj; signal?: { douteux: boolean; raisons: string[] } | null; reponses: Obj[]; items: Obj[]; doublon?: string }) {
   const id = e.fiche.identification ?? {};
   const sn = (v: unknown) => String(v ?? '').replace(/\s/g, '').toUpperCase();
+  const enBase: Record<string, unknown> = { ville: e.dab.ville, agence: e.dab.sites?.nom, banque: e.dab.sites?.banques?.code, code_affiche: e.dab.code_banque, marque: e.dab.marque };
   const points = [
+    // un doublon d'abord : mettre la base à jour écrirait le même n° de série sur deux DAB
+    ...(e.doublon ? [`Même n° de série que ${e.doublon} : doublon probable. Validez sans toucher au DAB tant que ce n’est pas tranché.`] : []),
     ...(e.signal?.douteux ? e.signal.raisons.filter((r) => !r.startsWith('GPS non comparable')) : []),
     ...derogations({ fiche: e.fiche, reponses: e.reponses } as never, e.items as never),
     ...alertesSecurite(e.fiche.systeme ?? {}),
-    ...(sn(id.numero_serie) && sn(id.numero_serie) !== sn(e.dab.numero_serie) ? [`N° de série : ${e.dab.numero_serie || '(vide)'} → ${sn(id.numero_serie)}`] : []),
-    ...(String(id.modele ?? '').trim() && String(id.modele).trim().toLowerCase() !== String(e.dab.modele ?? '').trim().toLowerCase() ? [`Modèle : ${e.dab.modele || '(vide)'} → ${String(id.modele).trim()}`] : []),
-    ...CORRECTIONS.filter(([k]) => String(id[k] ?? '').trim()).map(([k, l]) => `${l} : ${String(id[k]).trim()}`),
+    // une base vide (ou « à vérifier ») que le terrain complète n'est pas un point à trancher ; une valeur identique non plus
+    ...(sn(id.numero_serie) && sn(e.dab.numero_serie) && sn(id.numero_serie) !== sn(e.dab.numero_serie) ? [`N° de série : ${e.dab.numero_serie} → ${sn(id.numero_serie)}`] : []),
+    ...(String(id.modele ?? '').trim() && baseConnue(e.dab.modele) && !precise(id.modele, e.dab.modele) ? [`Modèle : ${e.dab.modele} → ${String(id.modele).trim()}`] : []),
+    // seules les contradictions avec une base connue sont à trancher ; le reste complète la base
+    ...CORRECTIONS.filter(([k]) => String(id[k] ?? '').trim() && baseConnue(enBase[k]) && !pareil(id[k], enBase[k]))
+      .map(([k, l]) => `${l} : ${String(enBase[k]).trim()} → ${String(id[k]).trim()}`),
     ...(e.fiche.sans_signature ? ['Sans signature du gestionnaire'] : []),
   ];
-  return { conforme: points.length === 0, points };
+  return { conforme: points.length === 0, points, ...(e.doublon ? { doublon: e.doublon } : {}) };
 }
 
 /** Ce qui manque sur la copie du SERVEUR, avec les règles de la tablette : non vide = la tablette n'a pas encore tout envoyé

@@ -17,3 +17,8 @@ describe('compte rendu de la validation', () => {
     expect(resumerValidation(null)).toEqual({ appliquees: '', nonAppliquees: [] });
   });
 });
+
+it('annonce aussi n° de série, modèle et GPS écrits par la validation (la fonction serveur ne les liste pas)', () => {
+  expect(resumerValidation({ appliquees: ['ville'], non_appliquees: [] }, ['N° de série : A → B', 'Ville : Pointe-Noire', 'Position GPS du site (absente de la base)']).appliquees)
+    .toBe('Appliqué au DAB : n° de série, ville, position GPS du site.');
+});

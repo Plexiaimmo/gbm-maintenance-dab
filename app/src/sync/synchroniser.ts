@@ -69,9 +69,11 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
   async function chaque(table: string, cle: unknown, envoi: () => Promise<void>) {
     try { await envoi(); } catch (e) {
       if (!(e instanceof ErreurRejet)) throw e;
+      const ligne = (await db.table(table).get(cle as never)) as { fiche_id?: string } | undefined;
       await mettreDeCote(db.table(table), cle, e.message);
-      // l'administrateur voit le refus dans son suivi (au mieux : sans réseau, la tablette garde l'information)
-      try { await client.from('refus_sync').upsert([{ table_nom: table, cle: cleTexte(cle), motif: e.message }], { onConflict: 'consultant_id,table_nom,cle' }); }
+      // l'administrateur voit le refus dans son suivi, rattaché à sa fiche (au mieux : sans réseau, la tablette garde l'information)
+      const fiche_id = table === 'fiches' ? String(cle) : ligne?.fiche_id ?? null;
+      try { await client.from('refus_sync').upsert([{ table_nom: table, cle: cleTexte(cle), motif: e.message, fiche_id }], { onConflict: 'consultant_id,table_nom,cle' }); }
       catch { /* sans gravité */ }
     }
   }
@@ -151,7 +153,7 @@ async function recupererStatuts(client: SupabaseClient) {
         for (const cle of await t.where('fiche_id').equals(s.id).filter((x) => x.sync === 'a_envoyer').primaryKeys()) {
           await mettreDeCote(t, cle, 'Fiche déjà validée');
           // l'administrateur doit le savoir : il a validé une fiche dont tout n'était pas arrivé
-          try { await client.from('refus_sync').upsert([{ table_nom: t.name, cle: cleTexte(cle), motif: 'Fiche déjà validée' }], { onConflict: 'consultant_id,table_nom,cle' }); }
+          try { await client.from('refus_sync').upsert([{ table_nom: t.name, cle: cleTexte(cle), motif: 'Fiche déjà validée', fiche_id: s.id }], { onConflict: 'consultant_id,table_nom,cle' }); }
           catch { /* sans gravité */ }
         }
     }

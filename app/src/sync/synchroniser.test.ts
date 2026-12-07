@@ -140,7 +140,7 @@ test('fiche validée par l\'admin : ses éléments encore en attente sont mis de
   expect((await db.photos.get('p1'))?.sync).toBe('rejete');
   expect(r.restants).toBe(0);
   // l'administrateur en est averti : rien ne reste coincé en silence sur la tablette
-  expect([...(cl.lignes.refus_sync?.values() ?? [])]).toContainEqual({ table_nom: 'photos', cle: 'p1', motif: 'Fiche déjà validée' });
+  expect([...(cl.lignes.refus_sync?.values() ?? [])]).toContainEqual({ table_nom: 'photos', cle: 'p1', motif: 'Fiche déjà validée', fiche_id: 'f1' });
 });
 
 test('renvoi de l\'admin pendant une modification locale : le renvoi n\'est pas écrasé', async () => {
@@ -194,7 +194,7 @@ test('un refus est déclaré au serveur pour l’administrateur, puis retiré qu
   await jeu(1); const cl = c(); let refuser = true;
   cl.pannes.push((op, cible) => (refuser && op === 'upload' && cible.endsWith('p1.jpg') ? { error: { message: 'trop gros', code: '42501' }, status: 403 } : null));
   await synchroniser(cl as never);
-  expect([...(cl.lignes.refus_sync?.values() ?? [])]).toEqual([{ table_nom: 'photos', cle: 'p1', motif: 'trop gros' }]);
+  expect([...(cl.lignes.refus_sync?.values() ?? [])]).toEqual([{ table_nom: 'photos', cle: 'p1', motif: 'trop gros', fiche_id: 'f1' }]);
   refuser = false;
   await synchroniser(cl as never);
   expect(cl.lignes.refus_sync.size).toBe(0);

@@ -89,7 +89,7 @@ describe('écarts avec la base : tout ce que le terrain contredit ou ajoute', ()
     ])).ecarts;
     expect(e.map((x) => x.dab.code)).toEqual(['LCB-DLS-CENTRE-1', 'DAB-1']);
     expect(e[0].lignes).toEqual(['Nouveau DAB ajouté sur le terrain']);
-    expect(e[1].lignes).toEqual(['N° de série : SN-BASE → SN-NEUF', 'Modèle : ProCash 2050xe → ProCash 280', 'Ville : Dolisie', 'Banque : LCB', 'Remarque : DAB mural']);
+    expect(e[1].lignes).toEqual(['N° de série : SN-BASE → SN-NEUF', 'Modèle : ProCash 2050xe → ProCash 280', 'Ville : Brazzaville → Dolisie', 'Banque : B → LCB', 'Remarque : DAB mural']);
   });
   it('signale un n° de série déjà relevé sur un autre DAB (doublon probable) en tête', () => {
     const e = synthese(d([
@@ -126,5 +126,22 @@ describe('fiche ouverte par erreur', () => {
       etats: [], pieces: [], articles: [] });
     expect(s.nbFiches).toBe(1);
     expect(s.pasOk.map((p) => p.dabs[0].ficheId)).toEqual(['v']);
+  });
+});
+
+describe('compléter la base n’est pas un écart', () => {
+  it('base vide (n° de série, modèle « à vérifier ») ou valeur identique : rien à trancher', () => {
+    const fx = { ...f('a', 'DAB-1', 'terminee', '2026-12-02T08:00:00Z'), ville: 'Brazzaville', agence: 'Zando market', banque: 'BGFI',
+      identification: { numero_serie: '5310098765', modele: 'ProCash 280', ville: 'Brazzaville', agence: 'zando market', banque: 'BGFI' },
+      sn_base: null, modele_base: 'Marque à vérifier sur place' };
+    expect(synthese({ fiches: [fx], reponses: [], etats: [], pieces: [], articles: [] }).ecarts).toEqual([]);
+  });
+});
+
+describe('écarts : seulement les contradictions, avec l’avant et l’après', () => {
+  it('ville contredite : « base → relevé » ; marque ou code affiché sans base : rien', () => {
+    const fx = { ...f('a', 'DAB-1', 'terminee', '2026-12-02T08:00:00Z'), ville: 'Brazzaville', agence: 'Zando', banque: 'BGFI',
+      identification: { ville: 'Pointe-Noire', marque: 'Wincor', code_affiche: 'BGFI-01' } };
+    expect(synthese({ fiches: [fx], reponses: [], etats: [], pieces: [], articles: [] }).ecarts.map((e) => e.lignes)).toEqual([['Ville : Brazzaville → Pointe-Noire']]);
   });
 });

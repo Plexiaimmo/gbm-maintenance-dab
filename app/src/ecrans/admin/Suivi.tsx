@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { chargerTableauDeBord, traiterAlerte } from '../../admin/donnees';
 import { resumerSuivi, type LigneSuivi } from '../../admin/suivi';
-import { calculerAlertes, journee, lireReglages, type Alerte, type Niveau } from '../../admin/alertes';
+import { calculerAlertes, fichesIncompletes, journee, lireReglages, niveauParFiche, regrouperAlertes, type GroupeAlertes, type Niveau } from '../../admin/alertes';
 import { villesConnues } from '../../domaine/codeDab';
 import { Icone } from '../../composants/Icone';
 
@@ -15,21 +15,26 @@ const depuis = (min: number | null) => (min === null ? 'jamais' : min < 60 ? `il
 
 type Donnees = Awaited<ReturnType<typeof chargerTableauDeBord>>;
 
-function CarteAlerte({ a, ouvrir, traiter }: { a: Alerte; ouvrir: (id: string) => void; traiter: (cle: string) => void }) {
+function CarteAlerte({ g, ouvrir, traiter }: { g: GroupeAlertes; ouvrir: (id: string) => void; traiter: (cles: string[]) => void }) {
   return (
-    <li className={`alerte-ligne ${a.niveau}`}>
+    <li className={`alerte-ligne ${g.niveau}`}>
       <div className="alerte-texte">
-        <b>{a.dabCode ? `${a.dabCode} : ` : ''}{a.titre}</b>
-        {a.detail && <span>{a.detail}</span>}
-        {a.lignes && <span>{a.lignes.join(' · ')}</span>}
+        <b>{g.dabCode ?? g.alertes[0].titre}</b>
+        {g.dabCode
+          ? <ul className="raisons">{g.alertes.map((a) => (
+            <li key={a.cle} className={a.niveau}>{a.titre}{a.detail ? ` : ${a.detail}` : ''}{a.lignes ? ` : ${a.lignes.join(' · ')}` : ''}</li>
+          ))}</ul>
+          : g.alertes[0].detail && <span>{g.alertes[0].detail}</span>}
       </div>
       <div className="alerte-actions">
-        {a.ficheId && <button className="petit" onClick={() => ouvrir(a.ficheId!)}>Ouvrir</button>}
-        <button className="petit" onClick={() => traiter(a.cle)}>Traité</button>
+        {g.ficheId && <button className="petit" onClick={() => ouvrir(g.ficheId!)}>Ouvrir la fiche</button>}
+        <button className="petit" title="Masquer cette alerte : elle ne reviendra pas" onClick={() => traiter(g.alertes.map((a) => a.cle))}>Vu, masquer</button>
       </div>
     </li>
   );
 }
+
+const hm = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 
 export function Suivi({ ouvrir, exporter, synthese }: { ouvrir: (ficheId: string, file?: string[]) => void; exporter?: () => void; synthese?: () => void }) {
   const [d, setD] = useState<Donnees>();
@@ -47,18 +52,20 @@ export function Suivi({ ouvrir, exporter, synthese }: { ouvrir: (ficheId: string
     const reglages = lireReglages(d.params);
     const alertes = calculerAlertes({ donnees: d.donnees as never, refus: d.refus, derniereActivite: d.derniereActivite, traitees: d.traitees, maintenant, reglages });
     const jour = journee({ donnees: d.donnees as never, restants: r.compteurs.restants, derniereActivite: d.derniereActivite, maintenant, reglages });
-    return { r, reglages, alertes, jour };
+    return { r, reglages, alertes, jour, groupes: regrouperAlertes(alertes), niveaux: niveauParFiche(alertes), incompletes: fichesIncompletes(d.donnees as never) };
   }, [d, maintenant]);
 
   if (erreur) return <p className="page erreur">{erreur}</p>;
   if (!calcul) return <p className="page">Chargement…</p>;
-  const { r, reglages, alertes, jour } = calcul;
+  const { r, reglages, alertes, jour, groupes, niveaux, incompletes } = calcul;
 
-  async function traiter(cle: string) {
-    try { await traiterAlerte(cle); setD((x) => x && { ...x, traitees: new Set([...x.traitees, cle]) }); } catch (e) { setErreur((e as Error).message); }
+  async function traiter(cles: string[]) {
+    try { for (const cle of cles) await traiterAlerte(cle); setD((x) => x && { ...x, traitees: new Set([...x.traitees, ...cles]) }); }
+    catch (e) { setErreur((e as Error).message); }
   }
 
-  const pire = (ficheId?: string) => (['rouge', 'orange', 'bleu'] as Niveau[]).find((n) => alertes.some((a) => a.ficheId === ficheId && a.niveau === n));
+  // niveau d'alerte d'un DAB : seulement ses propres alertes (un refus ou un silence ne colore aucune ligne)
+  const pire = (ficheId?: string): Niveau | undefined => (ficheId ? niveaux.get(ficheId) : undefined);
   const statutDe = (l: LigneSuivi) => (l.fiche ? l.fiche.statut : 'non_visite');
   const t = filtres.texte.trim().toLowerCase();
   const lignes = r.lignes.filter((l) => (!filtres.banque || l.dab.banque === filtres.banque) && (!filtres.ville || l.dab.ville === filtres.ville)
@@ -66,7 +73,11 @@ export function Suivi({ ouvrir, exporter, synthese }: { ouvrir: (ficheId: string
     && (!t || [l.dab.code, l.dab.agence, l.dab.banque].some((v) => (v ?? '').toLowerCase().includes(t))))
     .sort((a, b) => (pire(a.fiche?.id) === 'rouge' ? 0 : 1) - (pire(b.fiche?.id) === 'rouge' ? 0 : 1)
       || PRIORITE[statutDe(a)] - PRIORITE[statutDe(b)] || a.dab.code.localeCompare(b.dab.code));
-  const fileAValider = r.lignes.filter((l) => l.fiche?.statut === 'terminee').sort((a, b) => a.fiche!.arrivee_at.localeCompare(b.fiche!.arrivee_at)).map((l) => l.fiche!.id);
+  // file de validation : seulement les fiches arrivées en entier sur le serveur
+  // file de validation : d'abord les fiches arrivées en entier, les incomplètes en fin de file (« Passer » permet d'avancer)
+  const aValider = r.lignes.filter((l) => l.fiche?.statut === 'terminee').sort((a, b) => a.fiche!.arrivee_at.localeCompare(b.fiche!.arrivee_at)).map((l) => l.fiche!.id);
+  const pretes = aValider.filter((id) => !incompletes.has(id));
+  const fileAValider = [...pretes, ...aValider.filter((id) => incompletes.has(id))];
   const compte = (s: string) => r.lignes.filter((l) => statutDe(l) === s).length;
   const banques = [...new Set(r.lignes.map((l) => l.dab.banque))].filter(Boolean).sort();
   const villes = villesConnues(r.lignes.map((l) => l.dab.ville)).filter((v) => r.lignes.some((l) => l.dab.ville === v));
@@ -76,38 +87,45 @@ export function Suivi({ ouvrir, exporter, synthese }: { ouvrir: (ficheId: string
     ))}</div>
   );
   const inactifAlerte = jour.inactifMin !== null && jour.inactifMin > reglages.silence_max_minutes;
-  const visibles = toutVoir ? alertes : alertes.slice(0, 6);
+  const visibles = toutVoir ? groupes : groupes.slice(0, 6);
 
   return (
     <div className="page large suivi">
       <div className="entete"><h1>Suivi du relevé Wincor</h1>
+        <small className="maj">Actualisé à {maintenant.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Brazzaville', hour: '2-digit', minute: '2-digit' })} (heure de Brazzaville)</small>
         <button className="petit" onClick={charger}>Actualiser</button>
-        {fileAValider.length > 0 && <button className="petit principal" onClick={() => ouvrir(fileAValider[0], fileAValider)}>Valider les fiches ({fileAValider.length})</button>}
-        {synthese && <button className="petit" onClick={synthese}>À signaler</button>}
+        {fileAValider.length > 0 && <button className={`petit ${pretes.length ? 'principal' : ''}`} onClick={() => ouvrir(fileAValider[0], fileAValider)}>
+          {pretes.length ? `Valider les fiches (${pretes.length} prête${pretes.length > 1 ? 's' : ''})` : `Fiches à valider (${fileAValider.length}, envoi incomplet)`}</button>}
+        {synthese && <button className="petit" onClick={synthese}>Constats banque et pièces</button>}
         {exporter && <button className="petit" onClick={exporter}>Exporter Excel</button>}</div>
 
       <section className="aujourdhui" aria-label="Aujourd'hui">
         <div className="tournee-carte"><small>Tournée</small><b>{r.compteurs.visites}<span> / {r.compteurs.total} DAB visités</span></b>
           <div className="progres" role="progressbar" aria-label="DAB visités" aria-valuemin={0} aria-valuemax={r.compteurs.total} aria-valuenow={r.compteurs.visites}>
             <div style={{ width: `${r.compteurs.total ? (100 * r.compteurs.visites) / r.compteurs.total : 0}%` }} /></div>
-          <span>{compte('validee')} validés · {compte('terminee')} à valider</span></div>
-        <div className={jour.faitsAujourdhui >= jour.objectif ? 'ok' : ''}><small>Aujourd'hui</small><b>{jour.faitsAujourdhui}<span> / {jour.objectif} DAB</span></b>
-          <span>{jour.dureeMoyenneMin ? `visite moyenne : ${Math.floor(jour.dureeMoyenneMin / 60)} h ${String(jour.dureeMoyenneMin % 60).padStart(2, '0')}` : 'aucune visite terminée'}</span></div>
+          <span>{compte('validee')} validés · {compte('terminee')} à valider{compte('brouillon') ? ` · ${compte('brouillon')} en cours` : ''}</span></div>
+        <div className={jour.douteuxAujourdhui ? 'nok' : jour.faitsAujourdhui >= jour.objectif ? 'ok' : ''}><small>Aujourd'hui</small><b>{jour.faitsAujourdhui}<span> / {jour.objectif} DAB rendus</span></b>
+          <span>{jour.dureeMoyenneJourMin ? `${hm(jour.dureeMoyenneJourMin)} en moyenne sur place` : 'aucune visite terminée'}
+            {jour.douteuxAujourdhui > 0 && <strong className="alerte"> · {jour.douteuxAujourdhui} visite{jour.douteuxAujourdhui > 1 ? 's' : ''} douteuse{jour.douteuxAujourdhui > 1 ? 's' : ''}</strong>}</span></div>
         <div className={inactifAlerte ? 'nok' : ''}><small>Tablette</small><b>{jour.inactifMin !== null && jour.inactifMin < 15 ? 'Active' : 'Dernier envoi'}</b><span>{depuis(jour.inactifMin)}</span></div>
         <div><small>En cours</small><b>{jour.enCours ? jour.enCours.dabCode : 'Aucune fiche'}</b>
-          <span>{jour.enCours ? `depuis ${Math.floor(jour.enCours.depuisMin / 60)} h ${String(jour.enCours.depuisMin % 60).padStart(2, '0')}` : ''}</span></div>
-        <div><small>Fin de tournée estimée</small><b>{jour.finPrevue ? date(jour.finPrevue) : r.compteurs.restants ? '—' : 'Terminée'}</b>
-          <span>{jour.rythmeReel ? `au rythme réel (${String(jour.rythmeReel).replace('.', ',')}/jour) : ${jour.finRythmeReel ? date(jour.finRythmeReel) : '—'}` : `à ${jour.objectif} DAB par jour`}</span></div>
+          <span>{jour.enCours ? `depuis ${hm(jour.enCours.depuisMin)}` : ''}</span></div>
+        {/* la date réaliste en grand : celle du rythme constaté ; l'objectif en petit */}
+        <div><small>Fin de tournée estimée</small>
+          <b>{!r.compteurs.restants ? 'Terminée' : jour.rythmeReel && jour.finRythmeReel ? date(jour.finRythmeReel) : jour.finPrevue ? date(jour.finPrevue) : '—'}</b>
+          <span>{!r.compteurs.restants ? '' : jour.rythmeReel
+            ? `au rythme constaté (${String(jour.rythmeReel).replace('.', ',')}/jour) · à ${jour.objectif}/jour : ${jour.finPrevue ? date(jour.finPrevue) : '—'}`
+            : `à ${jour.objectif} DAB par jour, jours fériés non comptés`}</span></div>
       </section>
 
       <section className="centre-alertes" aria-label="Alertes">
-        <h2>Alertes {alertes.length > 0 && <span className="compte">{alertes.length}</span>}</h2>
-        {alertes.length === 0 ? <p className="aucun">Rien à signaler pour l'instant.</p> : <>
+        <h2>Alertes {groupes.length > 0 && <span className="compte">{groupes.length}</span>}</h2>
+        {groupes.length === 0 ? <p className="aucun">Rien à signaler pour l'instant.</p> : <>
           {NIVEAUX.map(({ n, titre }) => {
-            const l = visibles.filter((a) => a.niveau === n);
-            return l.length ? <div key={n} className={`groupe-alertes ${n}`}><h3>{titre}</h3><ul>{l.map((a) => <CarteAlerte key={a.cle} a={a} ouvrir={(id) => ouvrir(id)} traiter={traiter} />)}</ul></div> : null;
+            const l = visibles.filter((g) => g.niveau === n);
+            return l.length ? <div key={n} className={`groupe-alertes ${n}`}><h3>{titre}</h3><ul>{l.map((g) => <CarteAlerte key={g.cle} g={g} ouvrir={(id) => ouvrir(id)} traiter={traiter} />)}</ul></div> : null;
           })}
-          {alertes.length > visibles.length && <button className="voir-releves" onClick={() => setToutVoir(true)}><Icone nom="chevronBas" />Voir les {alertes.length - visibles.length} autres alertes</button>}
+          {groupes.length > visibles.length && <button className="voir-releves" onClick={() => setToutVoir(true)}><Icone nom="chevronBas" />Voir les {groupes.length - visibles.length} autres alertes</button>}
         </>}
       </section>
 
@@ -130,7 +148,7 @@ export function Suivi({ ouvrir, exporter, synthese }: { ouvrir: (ficheId: string
               <td className="c-lieu">{l.dab.banque} · {l.dab.agence}</td><td className="c-lieu">{l.dab.ville}</td>
               <td><span className={`statut ${statutDe(l)}`}>{STATUTS[statutDe(l)]}</span>{l.nbFiches > 1 ? ` ${l.nbFiches} visites` : ''}</td>
               <td>{l.fiche ? new Date(l.fiche.arrivee_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Brazzaville' }) : ''}</td>
-              <td>{n && <span className={`pastille-alerte ${n}`}>{alertes.filter((a) => a.ficheId === l.fiche?.id).length}</span>}</td>
+              <td>{n && <span className={`pastille-alerte ${n}`}>{alertes.filter((a) => a.ficheId && a.ficheId === l.fiche?.id).length}</span>}</td>
             </tr>
           );
         })}</tbody>

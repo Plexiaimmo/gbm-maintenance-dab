@@ -1,3 +1,4 @@
+import { doublonSerie } from './detail';
 import { supabase } from '../supabase';
 import { toutLire } from '../lib/pagination';
 import type { DabSuivi, FicheSuivi, Signal } from './suivi';
@@ -35,12 +36,18 @@ export async function chargerDetail(id: string) {
     supabase.from('photos').select('*').eq('fiche_id', id).then(verifier),
     supabase.from('historique_fiches').select('*').eq('fiche_id', id).order('at').then(verifier),
     supabase.from('v_fiches_signaux').select('*').eq('fiche_id', id).maybeSingle().then(verifier),
-    supabase.from('dab').select('*, sites(nom, lat, lng)').eq('id', fiche.dab_id).single().then(verifier),
+    supabase.from('dab').select('*, sites(nom, lat, lng, banques(code))').eq('id', fiche.dab_id).single().then(verifier),
     supabase.from('checklist_items').select('id, libelle, module, ordre, obligatoire, photo_requise, commentaire_requis, modele, actif').order('ordre').then(verifier),
   ]) as any[];
   const chemins = (photos as { storage_path: string }[]).map((p) => p.storage_path);
-  const urls = chemins.length ? verifier(await supabase.storage.from('photos').createSignedUrls(chemins, 3600)) as { path: string; signedUrl: string }[] : [];
-  return { fiche, reponses, etats, pieces, historique, signal, dab, items,
+  // pour repérer un n° de série déjà porté par un autre DAB (base ou relevé)
+  const [urls, tousDab, autresFiches] = await Promise.all([
+    chemins.length ? supabase.storage.from('photos').createSignedUrls(chemins, 3600).then(verifier) : Promise.resolve([]),
+    supabase.from('dab').select('id, code, numero_serie').then(verifier),
+    supabase.from('fiches').select('dab_id, statut, identification').neq('id', id).then(verifier),
+  ]) as [{ path: string; signedUrl: string }[], any[], any[]];
+  const doublon = doublonSerie(fiche.identification?.numero_serie, fiche.dab_id, tousDab, autresFiches);
+  return { fiche, reponses, etats, pieces, historique, signal, dab, items, doublon,
     photos: (photos as any[]).map((p) => ({ ...p, url: urls.find((u) => u.path === p.storage_path)?.signedUrl })) };
 }
 
@@ -58,13 +65,15 @@ export async function renvoyer(id: string, motif: string) {
 /** Rassemble toutes les fiches pour l'export Excel. */
 export async function chargerExport() {
   const { dabs, fiches, signaux } = await chargerSuivi();
-  const [completes, reponses, etats, pieces, articles, items] = await Promise.all([
+  const [completes, reponses, etats, pieces, articles, items, photos] = await Promise.all([
     toutLire((de, a) => supabase.from('fiches').select('*').range(de, a)),
     toutLire((de, a) => supabase.from('reponses_checklist').select('*').range(de, a)),
     toutLire((de, a) => supabase.from('etats_modules').select('*').range(de, a)),
     toutLire((de, a) => supabase.from('pieces_a_prevoir').select('*').range(de, a)),
     toutLire((de, a) => supabase.from('articles').select('pn, designation').range(de, a)),
-    toutLire((de, a) => supabase.from('checklist_items').select('id, libelle, obligatoire').range(de, a)),
+    toutLire((de, a) => supabase.from('checklist_items').select('id, libelle, obligatoire, photo_requise, commentaire_requis, modele, actif, module, ordre').range(de, a)),
+    // photos reçues : pour savoir si une fiche « à valider » est complète côté serveur
+    toutLire((de, a) => supabase.from('photos').select('fiche_id, cible').range(de, a)),
   ]) as any[];
   return {
     fiches: (completes as any[]).map((f) => {
@@ -74,7 +83,7 @@ export async function chargerExport() {
         sn_base: d?.numero_serie ?? null, modele_base: d?.modele ?? null };
     }),
     reponses: (reponses as any[]).map((r) => ({ ...r, libelle: (items as any[]).find((i) => i.id === r.item_id)?.libelle ?? r.item_id })),
-    etats, pieces, articles, items, dabsBase: dabs.map((x) => ({ code: x.code, numero_serie: x.numero_serie ?? null })), _nb: fiches.length,
+    etats, pieces, articles, items, photos, dabsBase: dabs.map((x) => ({ code: x.code, numero_serie: x.numero_serie ?? null })), _nb: fiches.length,
   };
 }
 
@@ -82,7 +91,7 @@ export async function chargerExport() {
 export async function chargerTableauDeBord() {
   const [d, suivi, refus, traitees, params, derniereFiche, dernierePhoto] = await Promise.all([
     chargerExport(), chargerSuivi(),
-    supabase.from('refus_sync').select('id, table_nom, cle, motif, at').order('at').then(verifier),
+    supabase.from('refus_sync').select('id, table_nom, cle, motif, at, fiche_id').order('at').then(verifier),
     supabase.from('alertes_traitees').select('cle').then(verifier),
     supabase.from('parametres').select('cle, valeur').then(verifier),
     // seules les fiches en cours ou rendues bougent par la tablette (une validation ou un renvoi de l'admin aussi changent maj_at)

@@ -16,6 +16,13 @@ export interface Synthese {
 }
 
 const RENDUES = ['terminee', 'validee'];
+/** Valeur de la base réellement connue (vide ou « à vérifier sur place » = rien à contredire). */
+/** Le terrain précise la base (« ProCash » → « ProCash 280 ») : un complément, pas une contradiction. */
+export const precise = (releve: unknown, base: unknown) => {
+  const n = (v: unknown) => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return n(releve) === n(base) || n(releve).startsWith(`${n(base)} `);
+};
+export const baseConnue = (v: unknown) => !!String(v ?? '').trim() && !/v[ée]rifier/i.test(String(v));
 const parCode = (a: DabRef, b: DabRef) => a.code.localeCompare(b.code, 'fr');
 
 /** Tout ce qu'il y a à signaler sur l'ensemble des DAB : pièces à prévoir, points pas OK, modules abîmés.
@@ -66,9 +73,11 @@ export function synthese(d: ExportDonnees): Synthese {
     if (autre) lignes.push(`Même n° de série que ${autre} : doublon probable`);
     if (f.nouveau) lignes.push('Nouveau DAB ajouté sur le terrain');
     else {
-      if (releve && releve !== sn(f.sn_base)) lignes.push(`N° de série : ${f.sn_base || '(vide)'} → ${releve}`);
-      if (String(id.modele ?? '').trim() && !pareil(id.modele, f.modele_base)) lignes.push(`Modèle : ${f.modele_base || '(vide)'} → ${String(id.modele).trim()}`);
-      for (const [k, l] of CORRECTIONS) if (String(id[k] ?? '').trim()) lignes.push(`${l} : ${String(id[k]).trim()}`);
+      // seule une contradiction avec la base est un écart ; une base vide que le terrain complète ne l'est pas
+      if (releve && sn(f.sn_base) && releve !== sn(f.sn_base)) lignes.push(`N° de série : ${f.sn_base} → ${releve}`);
+      if (String(id.modele ?? '').trim() && baseConnue(f.modele_base) && !precise(id.modele, f.modele_base)) lignes.push(`Modèle : ${f.modele_base} → ${String(id.modele).trim()}`);
+      const enBase: Record<string, unknown> = { ville: f.ville, agence: f.agence, banque: f.banque };
+      for (const [k, l] of CORRECTIONS) if (String(id[k] ?? '').trim() && baseConnue(enBase[k]) && !pareil(id[k], enBase[k])) lignes.push(`${l} : ${String(enBase[k]).trim()} → ${String(id[k]).trim()}`);
     }
     if (String(id.corrections ?? '').trim()) lignes.push(`Remarque : ${String(id.corrections).trim()}`);
     const items = (d.items ?? []).map((i) => ({ ...i, ordre: 0, module: '', consigne: '', modele: 'Tous', photo_requise: false, commentaire_requis: false, actif: true }));

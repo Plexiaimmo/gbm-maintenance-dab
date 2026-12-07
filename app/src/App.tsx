@@ -116,7 +116,7 @@ export default function App() {
           XLSX.writeFile(construireClasseur(d), `releve-wincor-${new Date().toISOString().slice(0, 10)}.xlsx`);
         }} />}
       {ecran.nom === 'synthese' && <Synthese ouvrir={(ficheId) => { setDepuisSynthese(true); setEcran({ nom: 'detail', ficheId }); }} retour={() => setEcran({ nom: 'suivi' })} />}
-      {ecran.nom === 'detail' && <FicheDetail key={ecran.ficheId} ficheId={ecran.ficheId} admin={role === 'admin'} retourLibelle={depuisSynthese ? '← À signaler' : '← Suivi'} retour={() => setEcran({ nom: depuisSynthese ? 'synthese' : 'suivi' })}
+      {ecran.nom === 'detail' && <FicheDetail key={ecran.ficheId} ficheId={ecran.ficheId} admin={role === 'admin'} retourLibelle={depuisSynthese ? '← Constats' : '← Suivi'} retour={() => setEcran({ nom: depuisSynthese ? 'synthese' : 'suivi' })}
         {...(fileValidation.includes(ecran.ficheId) ? (() => {
           const autres = fileValidation.filter((x) => x !== ecran.ficheId);
           return { reste: autres.length, suivante: () => { setFileValidation(autres); setEcran(autres.length ? { nom: 'detail', ficheId: autres[0] } : { nom: 'suivi' }); } };

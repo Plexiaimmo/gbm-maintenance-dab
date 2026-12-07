@@ -18,7 +18,7 @@ export function Synthese({ ouvrir, retour }: { ouvrir: (ficheId: string) => void
 
   return (
     <div className="page large synthese">
-      <div className="entete"><button className="petit" onClick={retour}>← Suivi</button><h1>À signaler</h1><button className="petit" onClick={charger}>Actualiser</button></div>
+      <div className="entete"><button className="petit" onClick={retour}>← Suivi</button><h1>Constats banque et pièces</h1><button className="petit" onClick={charger}>Actualiser</button></div>
       <p className="consigne">Dernière fiche rendue (à valider ou validée) de chaque DAB : {s.nbFiches} fiche{s.nbFiches > 1 ? 's' : ''}. Touchez un DAB pour ouvrir sa fiche.</p>
       {rien && <p className="aucun">Rien à signaler pour l'instant.</p>}
 

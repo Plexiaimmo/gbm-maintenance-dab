@@ -13,7 +13,9 @@ export interface ExportDonnees {
   pieces: { fiche_id: string; module: string; pn: string | null; pn_libre: string | null; quantite: number }[];
   articles: { pn: string; designation: string | null }[];
   /** Points de contrôle (pour reconnaître les N/A sur un point obligatoire). */
-  items?: { id: string; libelle: string; obligatoire: boolean }[];
+  items?: { id: string; libelle: string; obligatoire: boolean; photo_requise?: boolean; commentaire_requis?: boolean; modele?: string; actif?: boolean; module?: string | null; ordre?: number }[];
+  /** Photos reçues par le serveur (pour repérer un envoi incomplet). */
+  photos?: { fiche_id: string; cible: string }[];
   /** Tous les DAB de la base, pour repérer un n° de série déjà connu ailleurs. */
   dabsBase?: { code: string; numero_serie: string | null }[];
 }

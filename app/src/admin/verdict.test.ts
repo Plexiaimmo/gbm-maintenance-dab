@@ -11,10 +11,11 @@ test('fiche conforme : rien à vérifier', () => {
 
 test('liste ce qu’il faut regarder avant de valider, dans l’ordre d’importance', () => {
   const v = verdictFiche({ ...base, signal: { douteux: true, raisons: ['Visite de moins de 60 min', 'GPS non comparable (site sans coordonnées)'] },
+    dab: { ...base.dab, ville: 'Brazzaville' },
     fiche: { ...base.fiche, sans_signature: true, identification: { numero_serie: 'SN2', modele: 'ProCash 280', ville: 'Dolisie', plaque_illisible: true },
       systeme: { ...sys, camera: 'panne' } } } as never);
   expect(v).toEqual({ conforme: false, points: ['Visite de moins de 60 min', 'Plaque illisible', 'Caméra : installée mais ne fonctionne pas',
-    'N° de série : SN1 → SN2', 'Ville : Dolisie', 'Sans signature du gestionnaire'] });
+    'N° de série : SN1 → SN2', 'Ville : Brazzaville → Dolisie', 'Sans signature du gestionnaire'] });
 });
 
 describe('envoi incomplet : l’admin ne valide pas une fiche dont tout n’est pas arrivé', () => {
@@ -35,4 +36,25 @@ describe('envoi incomplet : l’admin ne valide pas une fiche dont tout n’est 
     const r = envoiIncomplet({ ...complet, photos: [{ cible: 'plaque' }, { cible: 'journal' }] } as never);
     expect(r).toEqual(['Photo du ticket test', 'Signature du gestionnaire']);
   });
+});
+
+test('verdict : une base vide complétée ou une valeur identique n’est pas un point à vérifier', () => {
+  const v = verdictFiche({ ...base, dab: { numero_serie: null, modele: 'Marque à vérifier sur place', ville: 'Brazzaville', sites: { nom: 'Zando market', banques: { code: 'BGFI' } } },
+    fiche: { ...base.fiche, identification: { numero_serie: 'SN9', modele: 'ProCash 280', ville: 'brazzaville', agence: 'Zando Market', banque: 'BGFI' } } } as never);
+  expect(v).toEqual({ conforme: true, points: [] });
+});
+
+test('doublon de n° de série : en tête du verdict, et la mise à jour de la base est interdite', () => {
+  const v = verdictFiche({ ...base, doublon: 'BGFI-BZV-AEROPORT' } as never);
+  expect(v).toEqual({ conforme: false, doublon: 'BGFI-BZV-AEROPORT',
+    points: ['Même n° de série que BGFI-BZV-AEROPORT : doublon probable. Validez sans toucher au DAB tant que ce n’est pas tranché.'] });
+});
+
+test('un modèle précisé sur le terrain (ProCash → ProCash 280) complète la base, ce n’est pas une contradiction', () => {
+  expect(verdictFiche({ ...base, dab: { ...base.dab, modele: 'ProCash' } } as never)).toEqual({ conforme: true, points: [] });
+});
+
+test('code affiché, marque ou agence relevés là où la base est vide : un complément, pas un point à vérifier', () => {
+  expect(verdictFiche({ ...base, fiche: { ...base.fiche, identification: { ...base.fiche.identification, code_affiche: 'BGFI-ZANDO-01', marque: 'Wincor' } } } as never))
+    .toEqual({ conforme: true, points: [] });
 });
