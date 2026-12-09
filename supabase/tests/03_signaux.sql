@@ -40,7 +40,8 @@ begin
    ('40000000-0000-0000-0000-0000000000a3','30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-0000000000a1','terminee','2026-12-01 08:30+00','2026-12-01 10:00+00');
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
   if exists (select 1 from unnest(v.raisons) x where x like 'Chevauche%') then raise exception 'ECHEC même agence: %', v.raisons; end if;
-  delete from fiches where id='40000000-0000-0000-0000-0000000000a3';
+  -- (sans DELETE : le serveur demanderait une confirmation) on rend la fiche à un autre consultant
+  update fiches set consultant_id='00000000-0000-0000-0000-0000000000b1' where id='40000000-0000-0000-0000-0000000000a3';
   -- chevauchement avec un DAB d'une AUTRE agence : signalé
   insert into sites (id, banque_id, nom, ville) values ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Autre agence','Brazzaville');
   insert into dab (id, code, site_id, marque, origine) values ('30000000-0000-0000-0000-000000000002','TST-002','20000000-0000-0000-0000-000000000002','Wincor','reference');
@@ -50,7 +51,6 @@ begin
   if not ('Chevauche la visite du DAB TST-002' = any(v.raisons)) then raise exception 'ECHEC chevauchement A1: %', v.raisons; end if;
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a2';
   if not ('Chevauche la visite du DAB TST-001' = any(v.raisons)) then raise exception 'ECHEC chevauchement A2: %', v.raisons; end if;
-  delete from fiches where id='40000000-0000-0000-0000-0000000000a2';
   -- photo prise 3 h avant l'arrivée
   insert into photos (id, fiche_id, cible, storage_path, prise_at, prise_tablette_at) values
    (gen_random_uuid(),'40000000-0000-0000-0000-0000000000a1','plaque','x','2026-12-01 05:00+00','2026-12-01 08:05+00');

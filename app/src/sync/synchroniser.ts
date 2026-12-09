@@ -198,9 +198,11 @@ async function reessayerRefus() {
   // une fiche refusée parce que son DAB n'existe plus (supprimé du serveur et absent de la tablette) ne passera pas tant
   // que le DAB n'est pas rétabli : on ne la réessaie pas à chaque envoi (elle repart dès que le DAB revient dans la liste)
   const dabSupprime = (x: { rejet?: string; dab_id?: string }) => !!x.dab_id && /foreign key|23503/i.test(x.rejet ?? '') && !dabs.has(x.dab_id);
+  // ses éléments restent de côté eux aussi (inutile de les réécrire à chaque envoi)
+  const enAttenteDuDab = new Set((await db.fiches.where('sync').equals('rejete').filter((x) => dabSupprime(x as never)).primaryKeys()) as string[]);
   for (const t of [db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos] as unknown as (typeof db.photos)[]) {
     const refus = await t.where('sync').equals('rejete').filter((x) => (x as { rejet?: string }).rejet !== 'Fiche déjà validée'
-      && !(t.name === 'fiches' && dabSupprime(x as never))).toArray();
+      && !(t.name === 'fiches' ? enAttenteDuDab.has((x as { id: string }).id) : enAttenteDuDab.has((x as { fiche_id?: string }).fiche_id ?? ''))).toArray();
     // réécriture entière (comme mettreDeCote) : une mise à jour partielle de Dexie perd les octets des photos
     for (const rec of refus) await t.put({ ...rec, sync: 'a_envoyer' } as never);
   }
