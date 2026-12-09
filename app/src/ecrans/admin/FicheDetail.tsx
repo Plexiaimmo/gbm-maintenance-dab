@@ -5,7 +5,7 @@ import { resumerValidation } from '../../admin/validation';
 import { envoiIncomplet, verdictFiche } from '../../admin/verdict';
 import { legendesPhotos } from '../../admin/photos';
 import { derogations } from '../../domaine/completude';
-import { changementsBase, ligneSysteme, preventifAffiche } from '../../admin/detail';
+import { changementsBase, ligneSysteme, preventifAffiche, lignePosition } from '../../admin/detail';
 import { ETATS_CAMERA, ETATS_IMAGE, ETATS_LICENCE, LOGICIELS_LICENCE, tonSecurite } from '../../domaine/securite';
 
 const libelle = (l: [string, string][], v?: string) => (v ? l.find(([k]) => k === v)?.[1] ?? v : '—');
@@ -85,7 +85,7 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
         {f.identification.code_affiche && <tr><td>Code affiché</td><td>{dab.code}</td><td><b>{f.identification.code_affiche}</b></td></tr>}
         {f.identification.banque && <tr><td>Banque</td><td>{dab.agence_saisie?.split(' — ')[0] ?? '—'}</td><td><b>{f.identification.banque}</b></td></tr>}
         {f.identification.agence && <tr><td>Agence</td><td>{dab.sites?.nom ?? dab.agence_saisie?.split(' — ')[1] ?? '—'}</td><td><b>{f.identification.agence}</b></td></tr>}
-        <tr><td>GPS</td><td>{dab.sites?.lat ? `${dab.sites.lat}, ${dab.sites.lng}` : '—'}</td><td><b>{f.arrivee_lat ? `${f.arrivee_lat.toFixed(5)}, ${f.arrivee_lng.toFixed(5)} (±${Math.round(f.arrivee_precision ?? 0)} m)` : f.gps_motif}</b></td></tr>
+        <tr><td>GPS</td><td>{dab.sites?.lat ? `${dab.sites.lat}, ${dab.sites.lng}` : '—'}</td><td><b>{lignePosition(f)}</b></td></tr>
       </tbody></table>
       {vignette('plaque')} {f.identification.corrections && <p>Corrections : {f.identification.corrections}</p>}
 

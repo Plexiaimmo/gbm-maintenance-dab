@@ -66,3 +66,12 @@ export function changementsBase(f: Record<string, any>, dab: Record<string, any>
   if (f.arrivee_lat != null && (f.arrivee_precision ?? 9999) <= 50 && dab.sites && dab.sites.lat == null) l.push('Position GPS du site (absente de la base)');
   return l;
 }
+
+/** La position d'arrivée telle que l'administrateur la lit : précision, et délai si elle a été captée pendant la visite. */
+export function lignePosition(f: Record<string, any>): string {
+  if (f.arrivee_lat == null)
+    return f.gps_motif === 'refuse' ? 'Non captée (GPS refusé sur la tablette)' : 'Non captée pendant la visite (GPS indisponible)';
+  const retard = f.arrivee_gps_at ? Math.floor((Date.parse(f.arrivee_gps_at) - Date.parse(f.arrivee_at)) / 60000) : 0;
+  return `${Number(f.arrivee_lat).toFixed(5)}, ${Number(f.arrivee_lng).toFixed(5)} (±${Math.round(f.arrivee_precision ?? 0)} m)`
+    + (retard >= 2 ? `, captée ${retard} min après l’arrivée` : '');
+}

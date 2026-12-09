@@ -105,3 +105,26 @@ test('fiche renvoyée où seule une photo est reprise : « Terminer » la remet 
   expect(f2?.statut).toBe('terminee');
   expect(f2?.depart_at).toBe('2026-12-01T10:05:00.000Z'); // la visite d'origine n'est pas allongée de deux jours
 });
+
+test('rattraperGps : complète une fiche arrivée sans GPS, avec l’heure réelle de la position', async () => {
+  const { rattraperGps } = await import('./fiches');
+  const id = await creerFiche('d1', 'c1', { at: arrivee.at, gps_motif: 'indisponible' });
+  await db.fiches.update(id, { sync: 'envoye' });
+  expect(await rattraperGps(id, { lat: -4.27, lng: 15.28, precision: 30, at: '2026-12-01T08:09:00.000Z' })).toBe(true);
+  expect(await db.fiches.get(id)).toMatchObject({ arrivee_at: arrivee.at, arrivee_lat: -4.27, arrivee_lng: 15.28, arrivee_precision: 30,
+    arrivee_gps_at: '2026-12-01T08:09:00.000Z', gps_motif: null, sync: 'a_envoyer', statut: 'brouillon' });
+});
+
+test('rattraperGps : ne touche ni une fiche qui a déjà sa position, ni une fiche terminée ou renvoyée', async () => {
+  const { rattraperGps } = await import('./fiches');
+  const pos = { lat: -4.27, lng: 15.28, precision: 30, at: '2026-12-01T08:09:00.000Z' };
+  const avecGps = await creerFiche('d1', 'c1', arrivee);
+  expect(await rattraperGps(avecGps, pos)).toBe(false);
+  expect((await db.fiches.get(avecGps))?.arrivee_lat).toBe(-4.26);
+  for (const statut of ['terminee', 'renvoyee', 'validee'] as const) {
+    const id = await creerFiche('d1', 'c1', { at: arrivee.at, gps_motif: 'indisponible' });
+    await db.fiches.update(id, { statut, sync: 'envoye' });
+    expect(await rattraperGps(id, pos)).toBe(false);
+    expect(await db.fiches.get(id)).toMatchObject({ statut, arrivee_lat: null, sync: 'envoye' });
+  }
+});

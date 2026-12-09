@@ -31,6 +31,17 @@ export async function creerFiche(dabId: string, consultantId: string, a: Arrivee
 
 export const majFiche = (id: string, patch: Partial<Fiche>) => toucher(id, patch);
 
+/** Position GPS obtenue pendant la visite d'une fiche arrivée sans position : l'heure d'arrivée ne change pas,
+ *  l'heure réelle de la position est gardée (arrivee_gps_at). Seulement sur une fiche en cours (brouillon) sans position. */
+export async function rattraperGps(id: string, p: { lat: number; lng: number; precision: number; at: string }): Promise<boolean> {
+  return db.transaction('rw', db.fiches, async () => {
+    const f = await db.fiches.get(id);
+    if (!f || f.statut !== 'brouillon' || f.arrivee_lat != null) return false;
+    await toucher(id, { arrivee_lat: p.lat, arrivee_lng: p.lng, arrivee_precision: p.precision, arrivee_gps_at: p.at, gps_motif: null });
+    return true;
+  });
+}
+
 type Partie = 'identification' | 'systeme' | 'cloture';
 /** Modifie quelques champs d'une partie en fusionnant avec ce qui est en base, dans une transaction :
  *  deux saisies rapprochées (avant que l'écran ait relu la base) ne s'écrasent pas. */

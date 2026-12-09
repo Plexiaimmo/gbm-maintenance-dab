@@ -29,7 +29,10 @@ export function Identification({ fiche, dab }: { fiche: Fiche; dab?: Dab }) {
     <section>
       <p className={fiche.gps_motif ? 'bandeau-info attention' : 'bandeau-info'}>
         Arrivée enregistrée à {new Date(fiche.arrivee_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-        {fiche.gps_motif ? ', sans position GPS' : ', avec la position GPS'}.
+        {fiche.gps_motif ? ', sans position GPS pour l’instant : la tablette continue de chercher pendant la visite (sortir un instant près de l’entrée aide)'
+          : fiche.arrivee_gps_at && Date.parse(fiche.arrivee_gps_at) - Date.parse(fiche.arrivee_at) > 120_000
+            ? `, position GPS captée à ${new Date(fiche.arrivee_gps_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+            : ', avec la position GPS'}.
       </p>
       <Exception libelle="Je ne peux pas faire le relevé de ce DAB" actif={id.visite_impossible !== undefined}
         basculer={(v) => maj({ visite_impossible: v ? '' : undefined })} motif={id.visite_impossible}

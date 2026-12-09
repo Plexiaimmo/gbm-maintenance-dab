@@ -55,3 +55,16 @@ describe('ce que « Valider et mettre à jour le DAB » écrira réellement', ()
     expect(changementsBase({ identification: { numero_serie: '5310011723', modele: 'procash' }, arrivee_lat: -4.2, arrivee_precision: 120 }, dab)).toEqual([]);
   });
 });
+
+describe('position GPS de la fiche, lue par l’administrateur', () => {
+  it('captée à l’arrivée, captée pendant la visite, ou absente', async () => {
+    const { lignePosition } = await import('./detail');
+    const arr = '2026-12-09T10:00:00Z';
+    expect(lignePosition({ arrivee_at: arr, arrivee_lat: -4.25509, arrivee_lng: 15.27437, arrivee_precision: 20.4, arrivee_gps_at: '2026-12-09T10:00:02Z' }))
+      .toBe('-4.25509, 15.27437 (±20 m)');
+    expect(lignePosition({ arrivee_at: arr, arrivee_lat: -4.25509, arrivee_lng: 15.27437, arrivee_precision: 35, arrivee_gps_at: '2026-12-09T10:14:30Z' }))
+      .toBe('-4.25509, 15.27437 (±35 m), captée 14 min après l’arrivée');
+    expect(lignePosition({ arrivee_at: arr, arrivee_lat: null, gps_motif: 'indisponible' })).toBe('Non captée pendant la visite (GPS indisponible)');
+    expect(lignePosition({ arrivee_at: arr, arrivee_lat: null, gps_motif: 'refuse' })).toBe('Non captée (GPS refusé sur la tablette)');
+  });
+});

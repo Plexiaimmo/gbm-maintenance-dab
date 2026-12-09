@@ -20,3 +20,22 @@ export async function enregistrerArrivee(
 /** Lecture GPS du navigateur, haute précision. */
 export const positionNavigateur = () => new Promise<GeolocationPosition>((ok, ko) =>
   navigator.geolocation.getCurrentPosition(ok, ko, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }));
+
+/** Précision exigée pour une position obtenue pendant la visite (le contrôle de distance au site tolère 300 m). */
+export const PRECISION_RATTRAPAGE_M = 100;
+
+/** Position obtenue pendant la visite, quand l'arrivée n'en a pas eu (agence sans réseau) : retenue si elle est assez précise
+ *  et prise APRÈS l'arrivée (une position plus ancienne peut venir du DAB précédent). */
+export const positionRetenue = (p: GeolocationPosition, arriveeAt: string) =>
+  p.coords.accuracy <= PRECISION_RATTRAPAGE_M && p.timestamp >= Date.parse(arriveeAt);
+
+/** Suit la position tant qu'aucune n'est retenue ; s'arrête à la première retenue ou à l'appel de la fonction rendue. */
+export function suivrePosition(arriveeAt: string, retenir: (p: GeolocationPosition) => void): () => void {
+  if (!navigator.geolocation?.watchPosition) return () => undefined;
+  let fini = false;
+  const id = navigator.geolocation.watchPosition((p) => {
+    if (fini || !positionRetenue(p, arriveeAt)) return;
+    fini = true; navigator.geolocation.clearWatch(id); retenir(p);
+  }, () => undefined, { enableHighAccuracy: true, maximumAge: 0 });
+  return () => { if (!fini) { fini = true; navigator.geolocation.clearWatch(id); } };
+}

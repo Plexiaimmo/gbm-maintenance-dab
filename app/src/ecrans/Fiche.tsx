@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../local/db';
-import { chargerFicheComplete, terminerFiche } from '../local/fiches';
+import { chargerFicheComplete, rattraperGps, terminerFiche } from '../local/fiches';
 import { elementsManquants, type Manque } from '../domaine/completude';
-import { enregistrerArrivee, positionNavigateur } from '../domaine/arrivee';
+import { enregistrerArrivee, positionNavigateur, suivrePosition } from '../domaine/arrivee';
 import { Identification } from './parties/Identification';
 import { Preventif } from './parties/Preventif';
 import { Mecanique } from './parties/Mecanique';
@@ -34,6 +34,14 @@ export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: strin
   const articles = useLiveQuery(() => db.articles.toArray(), []) ?? [];
   const banque = useLiveQuery(async () => (site?.banque_id ? db.banques.get(site.banque_id) : undefined), [site?.banque_id]);
   useEcranAllume(!!fc && fc.fiche.statut !== 'validee');
+  // Arrivée sans position (agence sans réseau, GPS bloqué par les murs) : la tablette continue de chercher pendant toute
+  // la visite et garde la première position assez précise, avec son heure réelle.
+  const arriveeSansGps = fc && fc.fiche.statut === 'brouillon' && fc.fiche.arrivee_lat == null ? fc.fiche.arrivee_at : null;
+  useEffect(() => {
+    if (!arriveeSansGps) return;
+    return suivrePosition(arriveeSansGps, (p) => void rattraperGps(ficheId, {
+      lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy, at: new Date(p.timestamp).toISOString() }));
+  }, [arriveeSansGps, ficheId]);
   if (!fc) return <p className="page">Chargement…</p>;
 
   const manques = elementsManquants(fc, items);
