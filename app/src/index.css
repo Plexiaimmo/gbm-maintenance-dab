@@ -80,6 +80,9 @@ input::placeholder, textarea::placeholder { color: var(--discret); }
 /* Bandeaux */
 .bandeau-info { background: var(--action-pale); color: #1d2f73; padding: 14px 18px; border-radius: 18px; }
 .bandeau-info.attention { background: var(--ambre-pale); color: var(--ambre); }
+.dab-existants { display: grid; gap: 12px; margin: 8px 0 16px; }
+.dab-existants p { margin: 0; }
+.dab-existants .pastille-choix small { font-weight: 400; opacity: .8; }
 .bandeau-info.alerte { background: var(--nok-pale); color: var(--nok-texte); font-weight: 600; margin: 0 0 12px; }
 .info { background: var(--action-pale); color: #1d2f73; padding: 12px 18px; border-radius: 18px; }
 

@@ -6,16 +6,19 @@ import { codeDab, nomVille, normaliserAgence, VILLES_PRINCIPALES } from '../doma
 import { Champ, ChoixOuAutre } from './parties/Commun';
 import { vibrer } from '../lib/tactile';
 import { LogoBanque } from '../composants/Logos';
+import { dabsNonReleves } from '../domaine/doublons';
 
 const MARQUES = ['Wincor Nixdorf', 'Diebold Nixdorf', 'NCR', 'Hyosung', 'GRG'];
-const MODELES = ['ProCash 280', 'ProCash 2050xe', 'ProCash 2100xe', 'ProCash 2250xe', 'ProCash 285', 'CINEO C4060'];
+const MODELES = ['CINEO C2550', 'ProCash 280', 'ProCash 2050xe', 'ProCash 2100xe', 'ProCash 2250xe', 'ProCash 285', 'CINEO C4060'];
 const AUTRE = '__autre__';
 
 /** Ajout d'un DAB absent de la liste : tout se fait au doigt, le code est calculé (BANQUE-VILLE-AGENCE-N). */
-export function NouveauDab({ codeInitial, consultantId, cree, annuler }: { codeInitial?: string; consultantId: string; cree: (id: string) => void; annuler: () => void }) {
+export function NouveauDab({ codeInitial, consultantId, cree, annuler, existant }: {
+  codeInitial?: string; consultantId: string; cree: (id: string) => void; annuler: () => void; existant: (dabId: string) => void }) {
   const banques = useLiveQuery(() => db.banques.toArray(), []) ?? [];
   const sites = useLiveQuery(() => db.sites.toArray(), []) ?? [];
   const dabs = useLiveQuery(() => db.dab.toArray(), []) ?? [];
+  const fiches = useLiveQuery(() => db.fiches.toArray(), []) ?? [];
   const [banque, setBanque] = useState('');
   const [banqueAutre, setBanqueAutre] = useState('');
   const [villeChoix, setVilleChoix] = useState('Brazzaville');
@@ -24,6 +27,7 @@ export function NouveauDab({ codeInitial, consultantId, cree, annuler }: { codeI
   const [agenceAutre, setAgenceAutre] = useState('');
   const [v, setV] = useState({ marque: 'Wincor Nixdorf', modele: '', sn: '', codeBanque: (codeInitial ?? '').toUpperCase() });
   const [erreur, setErreur] = useState('');
+  const [aucunDeCeux, setAucunDeCeux] = useState(false);
 
   const villesProposees = useMemo(() => [...new Set([...VILLES_PRINCIPALES, ...dabs.map((d) => d.ville ?? '').filter(Boolean)])], [dabs]);
   const ville = villeChoix === AUTRE ? nomVille(villeAutre, villesProposees) : villeChoix;
@@ -41,10 +45,14 @@ export function NouveauDab({ codeInitial, consultantId, cree, annuler }: { codeI
   const nomAgence = agence === AUTRE ? agenceAutre.trim() : agence;
   const site = agences.find((a) => a.nom === agence);
   const code = codeDab(codeBq, ville, nomAgence, dabs.map((d) => d.code));
+  // Avant de créer un DAB, ceux de cette agence qui sont dans la liste et pas encore relevés : souvent le même, sous un autre code.
+  const candidats = dabsNonReleves(site?.siteId, dabs, fiches);
+  const confirmerNouveau = candidats.length > 0 && !aucunDeCeux;
 
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     if (!code) { setErreur('Choisissez la banque, la ville et l’agence : le code se calcule tout seul.'); return; }
+    if (confirmerNouveau) { setErreur('Vérifiez d’abord si le DAB devant vous est l’un de ceux de la liste ci-dessus.'); return; }
     const id = crypto.randomUUID();
     await db.dab.put({ id, code, site_id: site?.siteId ?? null, marque: v.marque, modele: v.modele.trim() || 'À vérifier', numero_serie: normaliserSN(v.sn),
       ville, origine: 'nouveau_a_verifier', cree_par: consultantId, agence_saisie: `${codeBq} — ${nomAgence}`,
@@ -84,10 +92,27 @@ export function NouveauDab({ codeInitial, consultantId, cree, annuler }: { codeI
         <div className="champ">
           <p className="champ-libelle">Agence</p>
           <div className="pastilles" role="radiogroup" aria-label="Agence">
-            {agences.map((a) => pastille(agence === a.nom, a.nom, () => setAgence(a.nom)))}
-            {pastille(agence === AUTRE, agences.length ? 'Autre agence' : 'Saisir l’agence', () => setAgence(AUTRE))}
+            {agences.map((a) => pastille(agence === a.nom, a.nom, () => { setAgence(a.nom); setAucunDeCeux(false); }))}
+            {pastille(agence === AUTRE, agences.length ? 'Autre agence' : 'Saisir l’agence', () => { setAgence(AUTRE); setAucunDeCeux(false); })}
           </div>
           {agence === AUTRE && <Champ libelle="Nom de l’agence ou du lieu" aide="Par exemple Poto-Poto, Aéroport, Total Mpila" valeur={agenceAutre} enregistrer={setAgenceAutre} />}
+        </div>
+      )}
+
+      {candidats.length > 0 && (
+        <div className="bandeau-info attention dab-existants" role="group" aria-label="DAB déjà dans la liste">
+          <p><b>Cette agence a déjà {candidats.length} DAB dans la liste, pas encore relevé{candidats.length > 1 ? 's' : ''}.</b> Le code de la liste
+            peut être différent de l’étiquette sur la machine : si le DAB devant vous est {candidats.length > 1 ? 'l’un d’eux' : 'celui-ci'}, touchez-le pour commencer sa fiche.</p>
+          <div className="pastilles">
+            {candidats.map((d) => (
+              <button key={d.id} type="button" className="pastille-choix" onClick={() => { vibrer(); existant(d.id); }}>
+                {d.code}{d.numero_serie ? <small> · n° {d.numero_serie}</small> : null}
+              </button>
+            ))}
+          </div>
+          <button type="button" aria-pressed={aucunDeCeux} className={aucunDeCeux ? 'pastille-choix actif' : 'pastille-choix'}
+            onClick={() => { vibrer(); setAucunDeCeux(!aucunDeCeux); setErreur(''); }}>
+            Aucun de ceux-là : je crée un nouveau DAB</button>
         </div>
       )}
 
@@ -103,7 +128,7 @@ export function NouveauDab({ codeInitial, consultantId, cree, annuler }: { codeI
         enregistrer={(x) => setV({ ...v, codeBanque: x })} />
 
       {erreur && <p className="erreur">{erreur}</p>}
-      <div className="ligne"><button type="button" onClick={annuler}>Annuler</button><button className="principal" disabled={!code}>Créer et commencer</button></div>
+      <div className="ligne"><button type="button" onClick={annuler}>Annuler</button><button className="principal" disabled={!code || confirmerNouveau}>Créer et commencer</button></div>
     </form>
   );
 }

@@ -10,7 +10,7 @@ import { villesConnues } from '../../domaine/codeDab';
 import { MOTIF_ERREUR } from '../../domaine/completude';
 
 const MARQUES = ['Wincor Nixdorf', 'Diebold Nixdorf', 'NCR', 'Hyosung', 'GRG'];
-const MODELES = ['ProCash 280', 'ProCash 2050xe', 'ProCash 2100xe', 'ProCash 2250xe', 'ProCash 285', 'CINEO C4060'];
+const MODELES = ['CINEO C2550', 'ProCash 280', 'ProCash 2050xe', 'ProCash 2100xe', 'ProCash 2250xe', 'ProCash 285', 'CINEO C4060'];
 
 export function Identification({ fiche, dab }: { fiche: Fiche; dab?: Dab }) {
   const id = fiche.identification;
