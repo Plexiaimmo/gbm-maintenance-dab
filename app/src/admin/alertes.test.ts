@@ -158,3 +158,25 @@ describe('refus d’envoi lisibles', () => {
     expect(x.detail).toBe('Arrivé après la validation de la fiche : rouvrez-la (Renvoyer) si cet élément compte.');
   });
 });
+
+describe('bruit des alertes (tournée du 9 décembre)', () => {
+  it('les refus d’une fiche inconnue du serveur (DAB supprimé) forment UNE seule alerte, pas une par élément', () => {
+    const refus = [
+      { id: 'a', table_nom: 'fiches', cle: 'X', motif: 'violates foreign key constraint "fiches_dab_id_fkey"', at: '2026-12-07T09:00:00Z', fiche_id: 'X' },
+      { id: 'b', table_nom: 'reponses', cle: 'X|CHK-1', motif: 'new row violates row-level security policy', at: '2026-12-09T09:00:00Z', fiche_id: 'X' },
+      { id: 'c', table_nom: 'reponses', cle: 'X|CHK-2', motif: 'new row violates row-level security policy', at: '2026-12-09T09:00:00Z', fiche_id: 'X' },
+      { id: 'e', table_nom: 'etats', cle: 'X|PC', motif: 'new row violates row-level security policy', at: '2026-12-09T09:00:00Z', fiche_id: 'X' },
+      { id: 'p', table_nom: 'photos', cle: 'p1', motif: 'new row violates row-level security policy', at: '2026-12-09T09:00:00Z', fiche_id: 'X' },
+    ];
+    const a = calculerAlertes({ ...base, refus, donnees: d([fiche('1', { statut: 'validee' })]) }).filter((x) => x.cle.includes('refus'));
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ cle: 'refus-fiche:X', niveau: 'orange', titre: 'Fiche inconnue du serveur : 5 éléments refusés' });
+    expect(a[0].detail).toContain("n'existe plus sur le serveur");
+    expect(a[0].lignes).toEqual(['1 fiche', '2 réponses', '1 état de module', '1 photo']);
+  });
+  it('« en attente de validation » se compte depuis la réception par le serveur, pas depuis le départ du site', () => {
+    const a = calculerAlertes({ ...base, maintenant: new Date('2026-12-09T13:00:00Z'), derniereActivite: '2026-12-09T12:50:00Z',
+      donnees: d([fiche('1', { depart_at: '2026-12-07T10:00:00Z', recu_at: '2026-12-09T09:00:00Z' })]) });
+    expect(a.find((x) => x.cle === 'attente:1')).toBeUndefined();
+  });
+});

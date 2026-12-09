@@ -203,6 +203,7 @@ test('un refus est déclaré au serveur pour l’administrateur, puis retiré qu
 
 test('fiche refusée par le serveur : ses réponses, états et photos ne sont pas renvoyés en boucle, puis partent dès que la fiche passe', async () => {
   await jeu(3); const cl = c(); let refuser = true; const appels: string[] = [];
+  await db.dab.put({ id: 'd1', code: 'X', sync: 'envoye' } as never); // DAB connu de la tablette : la fiche est réessayée
   cl.pannes.push((op, cible) => { appels.push(`${op}:${cible}`); return null; });
   cl.pannes.push((op, cible) => (refuser && op === 'upsert' && cible === 'fiches'
     ? { error: { message: 'violates foreign key constraint "fiches_dab_id_fkey"', code: '23503' }, status: 409 } : null));
@@ -218,4 +219,20 @@ test('fiche refusée par le serveur : ses réponses, états et photos ne sont pa
   expect(r).toMatchObject({ restants: 0, rejetes: 0 });
   expect(cl.lignes.photos.size).toBe(3);
   expect(cl.lignes.reponses_checklist.size).toBe(1);
+});
+
+test('fiche refusée parce que son DAB a été supprimé du serveur (et absent de la tablette) : plus réessayée à chaque envoi', async () => {
+  await jeu(0); const cl = c(); const appels: string[] = [];
+  cl.pannes.push((op, cible) => { appels.push(`${op}:${cible}`); return null; });
+  cl.pannes.push((op, cible) => (op === 'upsert' && cible === 'fiches'
+    ? { error: { message: 'insert or update on table "fiches" violates foreign key constraint "fiches_dab_id_fkey"', code: '23503' }, status: 409 } : null));
+  await synchroniser(cl as never);
+  appels.length = 0;
+  await synchroniser(cl as never); await synchroniser(cl as never);
+  expect(appels.filter((a) => a === 'upsert:fiches')).toEqual([]);
+  expect((await db.fiches.get('f1'))?.sync).toBe('rejete');
+  // le DAB revient dans la liste (rétabli par l'administrateur) : la fiche repart
+  await db.dab.put({ id: 'd1', code: 'X', sync: 'envoye' } as never);
+  await synchroniser(cl as never);
+  expect(appels.filter((a) => a === 'upsert:fiches')).toHaveLength(1);
 });

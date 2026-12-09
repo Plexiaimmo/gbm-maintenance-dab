@@ -65,6 +65,8 @@ export function motifLisible(table: string, motif: string): string {
   if (/check constraint|23514|invalid input|22P02/i.test(motif)) return `Valeur refusée par le serveur (${motif}).`;
   return motif;
 }
+const LIBELLES_REFUS = { fiches: ['fiche', 'fiches'], reponses: ['réponse', 'réponses'], etats: ['état de module', 'états de module'],
+  pieces: ['pièce', 'pièces'], photos: ['photo', 'photos'] } as const;
 const ORDRE: Record<Niveau, number> = { rouge: 0, orange: 1, bleu: 2 };
 
 /** Ce qui demande l'attention de l'administrateur, du plus urgent au moins urgent. Une fiche validée ne déclenche plus rien. */
@@ -85,12 +87,25 @@ export function calculerAlertes(e: EntreeAlertes): Alerte[] {
     if (f.statut === 'brouillon' && !f.motif_renvoi && minutes(Date.parse(f.arrivee_at), now) > r.fiche_ouverte_max_minutes)
       a.push({ cle: `ouverte:${f.id}`, niveau: 'rouge', titre: `Fiche ouverte depuis ${duree(minutes(Date.parse(f.arrivee_at), now))}`, ...ref(f) });
   }
+  // Refus d'une fiche que le serveur ne connaît pas (son DAB a été supprimé, en général une fiche d'essai restée sur la tablette) :
+  // une seule alerte par fiche, sinon chaque réponse, état et photo refusés ferait sa propre carte rouge.
+  const inconnues = new Map<string, Refus[]>();
   for (const x of e.refus) {
     // la fiche concernée : déclarée par la tablette, sinon lue dans la clé (fiche, réponse, état de module)
     const ficheId = x.fiche_id ?? (['fiches', 'reponses', 'etats'].includes(x.table_nom) ? x.cle.split('|')[0] : undefined);
     const f = ficheId ? d.fiches.find((y) => y.id === ficheId) : undefined;
+    if (ficheId && !f) { inconnues.set(ficheId, [...(inconnues.get(ficheId) ?? []), x]); continue; }
     a.push({ cle: `refus:${x.id}`, niveau: 'rouge', titre: `${NOMS_TABLES[x.table_nom] ?? x.table_nom} ${x.table_nom === 'etats' || x.table_nom === 'dab' ? 'refusé' : 'refusée'} par le serveur`, at: x.at,
       ...(f ? ref(f) : {}), detail: motifLisible(x.table_nom, x.motif) });
+  }
+  for (const [ficheId, l] of inconnues) {
+    const lignes = (Object.keys(LIBELLES_REFUS) as (keyof typeof LIBELLES_REFUS)[]).flatMap((t) => {
+      const n = l.filter((x) => x.table_nom === t).length;
+      return n ? [`${n} ${LIBELLES_REFUS[t][n > 1 ? 1 : 0]}`] : [];
+    });
+    a.push({ cle: `refus-fiche:${ficheId}`, niveau: 'orange', titre: `Fiche inconnue du serveur : ${l.length} élément${l.length > 1 ? 's' : ''} refusé${l.length > 1 ? 's' : ''}`,
+      at: l.map((x) => x.at).sort()[0], lignes,
+      detail: "Son DAB n'existe plus sur le serveur : c'est en général une fiche d'essai restée sur la tablette. Rien à faire si c'était un essai ; sinon, rétablissez le DAB et la fiche repartira." });
   }
 
   // Tablette silencieuse pendant les heures de travail (le matin, on compte à partir de l'heure de début)
@@ -111,7 +126,9 @@ export function calculerAlertes(e: EntreeAlertes): Alerte[] {
       ...(f.sans_signature ? ['Sans signature du gestionnaire'] : []),
     ];
     if (lignes.length) a.push({ cle: `verifier:${f.id}`, niveau: 'orange', titre: `${lignes.length} point${lignes.length > 1 ? 's' : ''} à vérifier avant de valider`, lignes, ...ref(f) });
-    const rendue = Date.parse(String(f.depart_at ?? f.maj_at ?? f.arrivee_at));
+    // l'attente commence quand l'administrateur peut valider : fiche terminée ET reçue par le serveur (envoi parfois différé de plusieurs jours)
+    const recu = (f as { recu_at?: string | null }).recu_at;
+    const rendue = Math.max(Date.parse(String(f.depart_at ?? f.maj_at ?? f.arrivee_at)), recu ? Date.parse(recu) : 0);
     if (minutes(rendue, now) > r.validation_max_heures * 60)
       a.push({ cle: `attente:${f.id}`, niveau: 'orange', titre: `En attente de validation depuis ${duree(minutes(rendue, now))}`, ...ref(f) });
   }
