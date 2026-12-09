@@ -2,6 +2,7 @@ import { derogations, elementsManquants } from '../domaine/completude';
 import { alertesSecurite } from '../domaine/securite';
 import { CORRECTIONS } from './export';
 import { baseConnue, precise } from './synthese';
+import { estInfo } from './suivi';
 
 const pareil = (a: unknown, b: unknown) => String(a ?? '').trim().toLowerCase().replace(/\s+/g, ' ') === String(b ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -14,7 +15,7 @@ export function verdictFiche(e: { fiche: Obj; dab: Obj; signal?: { douteux: bool
   const points = [
     // un doublon d'abord : mettre la base à jour écrirait le même n° de série sur deux DAB
     ...(e.doublon ? [`Même n° de série que ${e.doublon} : doublon probable. Validez sans toucher au DAB tant que ce n’est pas tranché.`] : []),
-    ...(e.signal?.douteux ? e.signal.raisons.filter((r) => !r.startsWith('GPS non comparable')) : []),
+    ...(e.signal?.douteux ? e.signal.raisons.filter((r) => !estInfo(r)) : []),
     ...derogations({ fiche: e.fiche, reponses: e.reponses } as never, e.items as never),
     ...alertesSecurite(e.fiche.systeme ?? {}),
     // une base vide (ou « à vérifier ») que le terrain complète n'est pas un point à trancher ; une valeur identique non plus

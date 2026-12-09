@@ -2,6 +2,8 @@ import { estAbandonnee } from '../domaine/completude';
 export interface DabSuivi { id: string; code: string; ville: string | null; site_id: string | null; banque: string; agence: string; nouveau?: boolean;
   numero_serie?: string | null; modele?: string | null }
 export interface FicheSuivi { id: string; dab_id: string; statut: string; arrivee_at: string; [k: string]: unknown }
+/** Raisons données pour information (le serveur ne les compte pas dans « douteux ») : GPS non capté, site sans coordonnées. */
+export const estInfo = (raison: string) => raison === 'GPS absent' || raison.startsWith('GPS non comparable');
 export interface Signal { fiche_id: string; douteux: boolean; raisons: string[]; sans_signature: boolean }
 export interface LigneSuivi { dab: DabSuivi; fiche?: FicheSuivi; signal?: Signal; nbFiches: number }
 

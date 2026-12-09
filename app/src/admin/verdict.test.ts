@@ -58,3 +58,8 @@ test('code affiché, marque ou agence relevés là où la base est vide : un com
   expect(verdictFiche({ ...base, fiche: { ...base.fiche, identification: { ...base.fiche.identification, code_affiche: 'BGFI-ZANDO-01', marque: 'Wincor' } } } as never))
     .toEqual({ conforme: true, points: [] });
 });
+
+test('« GPS absent » est une information : il n’apparaît pas comme point à trancher d’une visite douteuse', () => {
+  const v = verdictFiche({ ...base, signal: { douteux: true, raisons: ['Photo prise hors de la visite', 'GPS absent'] } } as never);
+  expect(v.points).toEqual(['Photo prise hors de la visite']);
+});

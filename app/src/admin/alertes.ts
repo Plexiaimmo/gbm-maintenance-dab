@@ -2,6 +2,7 @@ import type { ExportDonnees } from './export';
 import { synthese } from './synthese';
 import { estAbandonnee } from '../domaine/completude';
 import { envoiIncomplet } from './verdict';
+import { estInfo } from './suivi';
 
 export interface Reglages {
   objectif_jour: number; heure_debut: number; heure_fin: number; jours_ouvres: number[];
@@ -80,7 +81,7 @@ export function calculerAlertes(e: EntreeAlertes): Alerte[] {
 
   for (const f of fiches) {
     if (f.douteux) a.push({ cle: `douteux:${f.id}`, niveau: 'rouge', titre: 'Visite douteuse', ...ref(f),
-      detail: f.raisons.filter((x) => !x.startsWith('GPS non comparable')).join(' · ') });
+      detail: f.raisons.filter((x) => !estInfo(x)).join(' · ') });
     if (s.ecarts.some((x) => x.dab.ficheId === f.id && x.doublon)) a.push({ cle: `doublon:${f.id}`, niveau: 'rouge', titre: 'Numéro de série en double', ...ref(f),
       detail: s.ecarts.find((x) => x.dab.ficheId === f.id)!.lignes.find((l) => l.startsWith('Même n° de série')) });
     // une fiche renvoyée puis reprise par le consultant n'est pas « ouverte depuis l'arrivée » : on ne la compte pas

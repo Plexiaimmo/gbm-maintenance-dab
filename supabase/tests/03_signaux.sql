@@ -1,5 +1,6 @@
 begin;
 \i 00_jeu.sql
+update parametres set valeur='60' where cle='duree_min_minutes'; -- seuil fixé pour le test (la base peut en avoir un autre)
 -- site test : -4.27, 15.28 ; fiche A1 (consultant A)
 update fiches set arrivee_at='2026-12-01 08:00+00', depart_at='2026-12-01 08:45+00', arrivee_lat=-4.27, arrivee_lng=15.28
  where id='40000000-0000-0000-0000-0000000000a1';
@@ -26,14 +27,23 @@ begin
   -- GPS refusé
   update fiches set arrivee_lat=null, arrivee_lng=null, gps_motif='refuse' where id='40000000-0000-0000-0000-0000000000a1';
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
-  if not ('GPS absent' = any(v.raisons)) then raise exception 'ECHEC GPS absent: %', v.raisons; end if;
+  -- GPS absent : signalé pour information, mais ne rend pas la visite douteuse à lui seul (intérieur sans réseau)
+  if v.douteux or not ('GPS absent' = any(v.raisons)) then raise exception 'ECHEC GPS absent: % %', v.douteux, v.raisons; end if;
   -- site sans coordonnées : non comparable, pas douteux pour cette seule raison
   update fiches set arrivee_lat=-4.27, arrivee_lng=15.28, gps_motif=null where id='40000000-0000-0000-0000-0000000000a1';
   update sites set lat=null, lng=null where id='20000000-0000-0000-0000-000000000001';
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
   if v.douteux or not ('GPS non comparable (site sans coordonnées)' = any(v.raisons)) then raise exception 'ECHEC non comparable: % %', v.douteux, v.raisons; end if;
-  -- chevauchement : 2e fiche du même consultant pendant la visite
-  insert into dab (id, code, site_id, marque, origine) values ('30000000-0000-0000-0000-000000000002','TST-002','20000000-0000-0000-0000-000000000001','Wincor','reference');
+  -- chevauchement dans la même agence (deux DAB côte à côte traités ensemble) : normal, pas signalé
+  insert into dab (id, code, site_id, marque, origine) values ('30000000-0000-0000-0000-000000000003','TST-003','20000000-0000-0000-0000-000000000001','Wincor','reference');
+  insert into fiches (id, dab_id, consultant_id, statut, arrivee_at, depart_at) values
+   ('40000000-0000-0000-0000-0000000000a3','30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-0000000000a1','terminee','2026-12-01 08:30+00','2026-12-01 10:00+00');
+  select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
+  if exists (select 1 from unnest(v.raisons) x where x like 'Chevauche%') then raise exception 'ECHEC même agence: %', v.raisons; end if;
+  delete from fiches where id='40000000-0000-0000-0000-0000000000a3';
+  -- chevauchement avec un DAB d'une AUTRE agence : signalé
+  insert into sites (id, banque_id, nom, ville) values ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Autre agence','Brazzaville');
+  insert into dab (id, code, site_id, marque, origine) values ('30000000-0000-0000-0000-000000000002','TST-002','20000000-0000-0000-0000-000000000002','Wincor','reference');
   insert into fiches (id, dab_id, consultant_id, statut, arrivee_at, depart_at) values
    ('40000000-0000-0000-0000-0000000000a2','30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-0000000000a1','terminee','2026-12-01 08:30+00','2026-12-01 10:00+00');
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';

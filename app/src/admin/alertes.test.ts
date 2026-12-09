@@ -180,3 +180,11 @@ describe('bruit des alertes (tournée du 9 décembre)', () => {
     expect(a.find((x) => x.cle === 'attente:1')).toBeUndefined();
   });
 });
+
+describe('raisons d’information', () => {
+  it('« GPS absent » ne figure pas dans le détail d’une visite douteuse (information, pas contradiction)', () => {
+    const [x] = calculerAlertes({ ...base, donnees: d([fiche('1', { douteux: true, raisons: ['Chevauche la visite du DAB X', 'GPS absent'] })]) })
+      .filter((y) => y.cle === 'douteux:1');
+    expect(x.detail).toBe('Chevauche la visite du DAB X');
+  });
+});
