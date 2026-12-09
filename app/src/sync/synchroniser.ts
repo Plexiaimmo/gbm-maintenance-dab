@@ -105,15 +105,23 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
       if (f.statut !== 'renvoyee') await appel(() => client.from('fiches').upsert([sansSync(f)], { onConflict: 'id' }));
       await marquer('fiches', f.id, f);
     });
-    for (const r of await db.reponses.where('sync').equals('a_envoyer').toArray()) await chaque('reponses', [r.fiche_id, r.item_id], async () => {
+    // Une fiche refusée par le serveur (ex. son DAB n'existe plus) n'accepte aucun de ses éléments : on ne les réessaie pas
+    // un par un à chaque envoi (centaines d'appels inutiles sur un réseau faible) ; ils repartent quand la fiche passe.
+    const refusees = new Set((await db.fiches.where('sync').equals('rejete').primaryKeys()) as string[]);
+    const ecarte = async (t: Parameters<typeof mettreDeCote>[0], cle: unknown, ficheId: string) => {
+      if (!refusees.has(ficheId)) return false;
+      await mettreDeCote(t, cle, 'Fiche refusée par le serveur');
+      return true;
+    };
+    for (const r of await db.reponses.where('sync').equals('a_envoyer').toArray()) if (!(await ecarte(db.reponses, [r.fiche_id, r.item_id], r.fiche_id))) await chaque('reponses', [r.fiche_id, r.item_id], async () => {
       await appel(() => client.from('reponses_checklist').upsert([sansSync(r)], { onConflict: 'fiche_id,item_id' }));
       await marquer('reponses', [r.fiche_id, r.item_id], r);
     });
-    for (const e of await db.etats.where('sync').equals('a_envoyer').toArray()) await chaque('etats', [e.fiche_id, e.module], async () => {
+    for (const e of await db.etats.where('sync').equals('a_envoyer').toArray()) if (!(await ecarte(db.etats, [e.fiche_id, e.module], e.fiche_id))) await chaque('etats', [e.fiche_id, e.module], async () => {
       await appel(() => client.from('etats_modules').upsert([sansSync(e)], { onConflict: 'fiche_id,module' }));
       await marquer('etats', [e.fiche_id, e.module], e);
     });
-    for (const p of await db.pieces.where('sync').equals('a_envoyer').toArray()) await chaque('pieces', p.id, async () => {
+    for (const p of await db.pieces.where('sync').equals('a_envoyer').toArray()) if (!(await ecarte(db.pieces, p.id, p.fiche_id))) await chaque('pieces', p.id, async () => {
       if (p.supprimee) {
         await appel(() => client.from('pieces_a_prevoir').delete().in('id', [p.id]));
         await db.pieces.delete(p.id); envoyes++;
@@ -122,7 +130,7 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
         await marquer('pieces', p.id, p);
       }
     });
-    for (const p of await db.photos.where('sync').equals('a_envoyer').toArray() as Photo[]) await chaque('photos', p.id, async () => {
+    for (const p of await db.photos.where('sync').equals('a_envoyer').toArray() as Photo[]) if (!(await ecarte(db.photos, p.id, p.fiche_id))) await chaque('photos', p.id, async () => {
       const chemin = `fiches/${p.fiche_id}/${p.id}.${p.type === 'image/png' ? 'png' : 'jpg'}`;
       if (p.donnees) {
         const corps = new Blob([p.donnees], { type: p.type ?? 'image/jpeg' });
@@ -186,7 +194,9 @@ export function codeSuivant(code: string): string {
 
 /** Les refus sont retentés à chaque envoi (une correction côté serveur ou tablette peut les débloquer), sauf ceux d'une fiche validée. */
 async function reessayerRefus() {
-  for (const t of [db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos] as unknown as (typeof db.photos)[])
-    await t.where('sync').equals('rejete').filter((x) => (x as { rejet?: string }).rejet !== 'Fiche déjà validée')
-      .modify({ sync: 'a_envoyer' });
+  for (const t of [db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos] as unknown as (typeof db.photos)[]) {
+    const refus = await t.where('sync').equals('rejete').filter((x) => (x as { rejet?: string }).rejet !== 'Fiche déjà validée').toArray();
+    // réécriture entière (comme mettreDeCote) : une mise à jour partielle de Dexie perd les octets des photos
+    for (const rec of refus) await t.put({ ...rec, sync: 'a_envoyer' } as never);
+  }
 }

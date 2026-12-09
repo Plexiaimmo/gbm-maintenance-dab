@@ -200,3 +200,22 @@ test('un refus est déclaré au serveur pour l’administrateur, puis retiré qu
   expect(cl.lignes.refus_sync.size).toBe(0);
   expect((await db.photos.get('p1'))?.rejet).toBeUndefined();
 });
+
+test('fiche refusée par le serveur : ses réponses, états et photos ne sont pas renvoyés en boucle, puis partent dès que la fiche passe', async () => {
+  await jeu(3); const cl = c(); let refuser = true; const appels: string[] = [];
+  cl.pannes.push((op, cible) => { appels.push(`${op}:${cible}`); return null; });
+  cl.pannes.push((op, cible) => (refuser && op === 'upsert' && cible === 'fiches'
+    ? { error: { message: 'violates foreign key constraint "fiches_dab_id_fkey"', code: '23503' }, status: 409 } : null));
+  await synchroniser(cl as never);
+  await synchroniser(cl as never); await synchroniser(cl as never);
+  const enfants = appels.filter((a) => /reponses_checklist|etats_modules|^upload|^upsert:photos/.test(a));
+  expect(enfants).toEqual([]);              // aucun appel pour les enfants d'une fiche refusée, malgré trois envois
+  expect((await db.fiches.get('f1'))?.sync).toBe('rejete');
+  expect((await db.photos.get('p1'))?.donnees?.byteLength).toBe(10); // octets gardés sur la tablette
+  expect([...(cl.lignes.refus_sync?.values() ?? [])].map((r) => r.table_nom)).toEqual(['fiches']); // un seul refus déclaré
+  refuser = false;
+  const r = await synchroniser(cl as never);
+  expect(r).toMatchObject({ restants: 0, rejetes: 0 });
+  expect(cl.lignes.photos.size).toBe(3);
+  expect(cl.lignes.reponses_checklist.size).toBe(1);
+});
