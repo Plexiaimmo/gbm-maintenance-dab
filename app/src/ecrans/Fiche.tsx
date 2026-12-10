@@ -40,7 +40,8 @@ export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: strin
   useEffect(() => {
     if (!arriveeSansGps) return;
     return suivrePosition(arriveeSansGps, (p) => void rattraperGps(ficheId, {
-      lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy, at: new Date(p.timestamp).toISOString() }));
+      lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy, at: new Date(p.timestamp).toISOString() })
+      .catch(() => undefined)); // sans gravité : la position n'est qu'un complément, jamais un blocage
   }, [arriveeSansGps, ficheId]);
   if (!fc) return <p className="page">Chargement…</p>;
 

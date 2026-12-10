@@ -1,6 +1,6 @@
 import { db } from './db';
 import { elementsManquants, sansSignature, type Manque } from '../domaine/completude';
-import type { Arrivee } from '../domaine/arrivee';
+import { FENETRE_RATTRAPAGE_MIN, type Arrivee } from '../domaine/arrivee';
 import type { ChecklistItem, Etat, Fiche, FicheComplete, Piece, Valeur } from '../domaine/types';
 
 /** Toute modification remet la fiche « à envoyer » ; une fiche renvoyée repasse en brouillon. */
@@ -37,6 +37,10 @@ export async function rattraperGps(id: string, p: { lat: number; lng: number; pr
   return db.transaction('rw', db.fiches, async () => {
     const f = await db.fiches.get(id);
     if (!f || f.statut !== 'brouillon' || f.arrivee_lat != null) return false;
+    // jamais sur une fiche renvoyée puis reprise, ni déjà partie, ni une position prise longtemps après l'arrivée :
+    // elle serait écrite comme position de l'agence à la validation
+    if (f.motif_renvoi || f.depart_at) return false;
+    if (Date.parse(p.at) > Date.parse(f.arrivee_at) + FENETRE_RATTRAPAGE_MIN * 60000) return false;
     await toucher(id, { arrivee_lat: p.lat, arrivee_lng: p.lng, arrivee_precision: p.precision, arrivee_gps_at: p.at, gps_motif: null });
     return true;
   });

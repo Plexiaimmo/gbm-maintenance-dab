@@ -26,16 +26,25 @@ export const PRECISION_RATTRAPAGE_M = 100;
 
 /** Position obtenue pendant la visite, quand l'arrivée n'en a pas eu (agence sans réseau) : retenue si elle est assez précise
  *  et prise APRÈS l'arrivée (une position plus ancienne peut venir du DAB précédent). */
-export const positionRetenue = (p: GeolocationPosition, arriveeAt: string) =>
-  p.coords.accuracy <= PRECISION_RATTRAPAGE_M && p.timestamp >= Date.parse(arriveeAt);
+/** Au-delà, la tablette n'est plus forcément à l'agence (fiche reprise le lendemain, trajet vers l'agence suivante). */
+export const FENETRE_RATTRAPAGE_MIN = 90;
 
-/** Suit la position tant qu'aucune n'est retenue ; s'arrête à la première retenue ou à l'appel de la fonction rendue. */
+export const positionRetenue = (p: GeolocationPosition, arriveeAt: string) =>
+  p.coords.accuracy <= PRECISION_RATTRAPAGE_M && p.timestamp >= Date.parse(arriveeAt)
+  && p.timestamp <= Date.parse(arriveeAt) + FENETRE_RATTRAPAGE_MIN * 60000;
+
+/** Suit la position tant qu'aucune n'est retenue ; s'arrête à la première retenue, à la fin de la fenêtre de rattrapage
+ *  (la puce GPS ne tourne pas des heures sur l'unique tablette) ou à l'appel de la fonction rendue. */
 export function suivrePosition(arriveeAt: string, retenir: (p: GeolocationPosition) => void): () => void {
   if (!navigator.geolocation?.watchPosition) return () => undefined;
+  const reste = Date.parse(arriveeAt) + FENETRE_RATTRAPAGE_MIN * 60000 - Date.now();
+  if (reste <= 0) return () => undefined;
   let fini = false;
+  const arreter = () => { if (!fini) { fini = true; navigator.geolocation.clearWatch(id); clearTimeout(minuteur); } };
   const id = navigator.geolocation.watchPosition((p) => {
     if (fini || !positionRetenue(p, arriveeAt)) return;
-    fini = true; navigator.geolocation.clearWatch(id); retenir(p);
+    arreter(); retenir(p);
   }, () => undefined, { enableHighAccuracy: true, maximumAge: 0 });
-  return () => { if (!fini) { fini = true; navigator.geolocation.clearWatch(id); } };
+  const minuteur = setTimeout(arreter, reste);
+  return arreter;
 }

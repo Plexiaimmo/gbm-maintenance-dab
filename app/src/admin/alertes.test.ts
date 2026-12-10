@@ -174,6 +174,13 @@ describe('bruit des alertes (tournée du 9 décembre)', () => {
     expect(a[0].detail).toContain("n'existe plus sur le serveur");
     expect(a[0].lignes).toEqual(['1 fiche', '2 réponses', '1 état de module', '1 photo']);
   });
+  it('une vraie fiche refusée pour une autre raison n’est PAS présentée comme une fiche d’essai : alerte rouge avec son motif', () => {
+    const refus = [{ id: 'a', table_nom: 'fiches', cle: 'Y', motif: 'new row for relation "fiches" violates check constraint "fiches_statut_check"', at: '2026-12-09T09:00:00Z', fiche_id: 'Y' }];
+    const a = calculerAlertes({ ...base, refus, donnees: d([fiche('1', { statut: 'validee' })]) }).filter((x) => x.cle.includes('refus'));
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ cle: 'refus:a', niveau: 'rouge' });
+    expect(a[0].detail).toContain('check constraint');
+  });
   it('« en attente de validation » se compte depuis la réception par le serveur, pas depuis le départ du site', () => {
     const a = calculerAlertes({ ...base, maintenant: new Date('2026-12-09T13:00:00Z'), derniereActivite: '2026-12-09T12:50:00Z',
       donnees: d([fiche('1', { depart_at: '2026-12-07T10:00:00Z', recu_at: '2026-12-09T09:00:00Z' })]) });

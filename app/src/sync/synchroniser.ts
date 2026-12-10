@@ -107,8 +107,11 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
     });
     // Une fiche refusée par le serveur (ex. son DAB n'existe plus) n'accepte aucun de ses éléments : on ne les réessaie pas
     // un par un à chaque envoi (centaines d'appels inutiles sur un réseau faible) ; ils repartent quand la fiche passe.
-    const refusees = new Set((await db.fiches.where('sync').equals('rejete').primaryKeys()) as string[]);
-    const ecarte = async (t: Parameters<typeof mettreDeCote>[0], cle: unknown, ficheId: string) => {
+    // seulement les fiches que le serveur ne connaît pas (son DAB manque) : leurs éléments seraient refusés eux aussi ;
+    // une fiche connue du serveur dont une mise à jour est refusée pour une autre raison laisse partir ses éléments
+    const refusees = new Set((await db.fiches.where('sync').equals('rejete')
+      .filter((x) => /foreign key|23503/i.test((x as { rejet?: string }).rejet ?? '')).primaryKeys()) as string[]);
+    const ecarte = async (t: TableEcrivable, cle: unknown, ficheId: string) => {
       if (!refusees.has(ficheId)) return false;
       await mettreDeCote(t, cle, 'Fiche refusée par le serveur');
       return true;
@@ -170,11 +173,20 @@ async function recupererStatuts(client: SupabaseClient) {
   }
 }
 
-/** Réécrit l'enregistrement entier (une mise à jour partielle de Dexie perd les octets des photos). */
-async function mettreDeCote(t: { get: (k: never) => Promise<unknown>; put: (o: never) => Promise<unknown> }, cle: unknown, motif: string) {
-  const rec = await t.get(cle as never) as Record<string, unknown> | undefined;
-  if (rec) await t.put({ ...rec, sync: 'rejete', rejet: motif } as never);
+type TableEcrivable = { name: string; db: { transaction: (m: 'rw', t: never, f: () => Promise<void>) => Promise<void> };
+  get: (k: never) => Promise<unknown>; put: (o: never) => Promise<unknown>; schema: { primKey: { keyPath?: string | string[] } } };
+
+/** Réécrit l'enregistrement ENTIER (une mise à jour partielle de Dexie perd les octets des photos), dans une transaction
+ *  qui relit l'enregistrement : une saisie faite entre-temps (réponse, photo reprise) n'est jamais écrasée par l'ancienne
+ *  version. N'écrit que si l'enregistrement est encore dans l'état attendu. */
+export async function ecrireSiToujours(t: TableEcrivable, cle: unknown, attendu: 'a_envoyer' | 'rejete', patch: Record<string, unknown>) {
+  await t.db.transaction('rw', t as never, async () => {
+    const cur = await t.get(cle as never) as Record<string, unknown> | undefined;
+    if (cur && cur.sync === attendu) await t.put({ ...cur, ...patch } as never);
+  });
 }
+
+const mettreDeCote = (t: TableEcrivable, cle: unknown, motif: string) => ecrireSiToujours(t, cle, 'a_envoyer', { sync: 'rejete', rejet: motif });
 
 async function compter(etat: 'a_envoyer' | 'rejete'): Promise<number> {
   const n = await Promise.all([db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos]
@@ -203,7 +215,12 @@ async function reessayerRefus() {
   for (const t of [db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos] as unknown as (typeof db.photos)[]) {
     const refus = await t.where('sync').equals('rejete').filter((x) => (x as { rejet?: string }).rejet !== 'Fiche déjà validée'
       && !(t.name === 'fiches' ? enAttenteDuDab.has((x as { id: string }).id) : enAttenteDuDab.has((x as { fiche_id?: string }).fiche_id ?? ''))).toArray();
-    // réécriture entière (comme mettreDeCote) : une mise à jour partielle de Dexie perd les octets des photos
-    for (const rec of refus) await t.put({ ...rec, sync: 'a_envoyer' } as never);
+    // réécriture entière, atomique et relue (comme mettreDeCote) : ni octets de photo perdus, ni saisie écrasée
+    const kp = (t as unknown as TableEcrivable).schema.primKey.keyPath;
+    for (const r of refus) {
+      const rec = r as unknown as Record<string, unknown>;
+      const cle = Array.isArray(kp) ? kp.map((k) => rec[k]) : rec[kp as string];
+      await ecrireSiToujours(t as unknown as TableEcrivable, cle, 'rejete', { sync: 'a_envoyer' });
+    }
   }
 }

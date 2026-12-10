@@ -236,3 +236,26 @@ test('fiche refusée parce que son DAB a été supprimé du serveur (et absent d
   await synchroniser(cl as never);
   expect(appels.filter((a) => a === 'upsert:fiches')).toHaveLength(1);
 });
+
+test('fiche connue du serveur mais mise à jour refusée pour une autre raison : ses réponses et photos partent quand même', async () => {
+  await jeu(2); const cl = c();
+  await db.dab.put({ id: 'd1', code: 'X', sync: 'envoye' } as never);
+  cl.pannes.push((op, cible) => (op === 'upsert' && cible === 'fiches'
+    ? { error: { message: 'new row for relation "fiches" violates check constraint', code: '23514' }, status: 400 } : null));
+  await synchroniser(cl as never);
+  expect((await db.fiches.get('f1'))?.sync).toBe('rejete');
+  expect(cl.lignes.reponses_checklist.size).toBe(1);   // le serveur les aurait acceptées : elles ne restent pas bloquées sur la tablette
+  expect(cl.lignes.photos.size).toBe(2);
+});
+
+test('éléments mis de côté : une saisie faite entre-temps n’est pas écrasée par l’ancienne version', async () => {
+  const { ecrireSiToujours } = await import('./synchroniser');
+  await db.reponses.put({ fiche_id: 'f1', item_id: 'A', valeur: 'OK', sync: 'rejete', rejet: 'x' });
+  const ancien = (await db.reponses.get(['f1', 'A']))!;
+  await db.reponses.put({ ...ancien, valeur: 'NOK', sync: 'a_envoyer' });           // saisie du consultant
+  await ecrireSiToujours(db.reponses as never, ['f1', 'A'], 'rejete', { sync: 'a_envoyer' }); // le réessai ne doit pas toucher
+  expect(await db.reponses.get(['f1', 'A'])).toMatchObject({ valeur: 'NOK', sync: 'a_envoyer' });
+  await db.reponses.put({ ...ancien, sync: 'rejete', rejet: 'x' });
+  await ecrireSiToujours(db.reponses as never, ['f1', 'A'], 'rejete', { sync: 'a_envoyer' });
+  expect(await db.reponses.get(['f1', 'A'])).toMatchObject({ valeur: 'OK', sync: 'a_envoyer' });
+});

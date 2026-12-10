@@ -91,11 +91,16 @@ export function calculerAlertes(e: EntreeAlertes): Alerte[] {
   // Refus d'une fiche que le serveur ne connaît pas (son DAB a été supprimé, en général une fiche d'essai restée sur la tablette) :
   // une seule alerte par fiche, sinon chaque réponse, état et photo refusés ferait sa propre carte rouge.
   const inconnues = new Map<string, Refus[]>();
+  const refusFiche = (id: string) => e.refus.some((x) => (x.fiche_id ?? x.cle.split('|')[0]) === id && /foreign key|23503|fiches_dab_id_fkey/i.test(x.motif ?? ''));
   for (const x of e.refus) {
     // la fiche concernée : déclarée par la tablette, sinon lue dans la clé (fiche, réponse, état de module)
     const ficheId = x.fiche_id ?? (['fiches', 'reponses', 'etats'].includes(x.table_nom) ? x.cle.split('|')[0] : undefined);
     const f = ficheId ? d.fiches.find((y) => y.id === ficheId) : undefined;
-    if (ficheId && !f) { inconnues.set(ficheId, [...(inconnues.get(ficheId) ?? []), x]); continue; }
+    if (ficheId && !f) {
+      // regroupés (et présentés comme une fiche d'essai) seulement si la cause est un DAB absent du serveur
+      const cause = refusFiche(ficheId);
+      if (cause) { inconnues.set(ficheId, [...(inconnues.get(ficheId) ?? []), x]); continue; }
+    }
     a.push({ cle: `refus:${x.id}`, niveau: 'rouge', titre: `${NOMS_TABLES[x.table_nom] ?? x.table_nom} ${x.table_nom === 'etats' || x.table_nom === 'dab' ? 'refusé' : 'refusée'} par le serveur`, at: x.at,
       ...(f ? ref(f) : {}), detail: motifLisible(x.table_nom, x.motif) });
   }

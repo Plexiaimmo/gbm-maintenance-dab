@@ -128,3 +128,17 @@ test('rattraperGps : ne touche ni une fiche qui a déjà sa position, ni une fic
     expect(await db.fiches.get(id)).toMatchObject({ statut, arrivee_lat: null, sync: 'envoye' });
   }
 });
+
+test('rattraperGps : refuse une fiche renvoyée puis reprise, ou déjà partie, ou une position tardive', async () => {
+  const { rattraperGps } = await import('./fiches');
+  const pos = { lat: -4.27, lng: 15.28, precision: 30, at: '2026-12-01T08:09:00.000Z' };
+  const reprise = await creerFiche('d1', 'c1', { at: arrivee.at, gps_motif: 'indisponible' });
+  await db.fiches.update(reprise, { statut: 'brouillon', motif_renvoi: 'photo floue', sync: 'envoye' });
+  expect(await rattraperGps(reprise, pos)).toBe(false);
+  const partie = await creerFiche('d1', 'c1', { at: arrivee.at, gps_motif: 'indisponible' });
+  await db.fiches.update(partie, { depart_at: '2026-12-01T10:00:00.000Z', sync: 'envoye' });
+  expect(await rattraperGps(partie, pos)).toBe(false);
+  const tardive = await creerFiche('d1', 'c1', { at: arrivee.at, gps_motif: 'indisponible' });
+  expect(await rattraperGps(tardive, { ...pos, at: '2026-12-02T08:00:00.000Z' })).toBe(false);
+  expect(await db.fiches.get(tardive)).toMatchObject({ arrivee_lat: null });
+});
