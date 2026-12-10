@@ -27,7 +27,11 @@ begin
   -- GPS refusé
   update fiches set arrivee_lat=null, arrivee_lng=null, gps_motif='refuse' where id='40000000-0000-0000-0000-0000000000a1';
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
-  -- GPS absent : signalé pour information, mais ne rend pas la visite douteuse à lui seul (intérieur sans réseau)
+  -- GPS refusé par le consultant : doute
+  if not v.douteux or not ('GPS refusé par le consultant' = any(v.raisons)) then raise exception 'ECHEC GPS refusé: % %', v.douteux, v.raisons; end if;
+  -- GPS simplement indisponible : information, pas de doute (intérieur sans réseau)
+  update fiches set gps_motif='indisponible' where id='40000000-0000-0000-0000-0000000000a1';
+  select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
   if v.douteux or not ('GPS absent' = any(v.raisons)) then raise exception 'ECHEC GPS absent: % %', v.douteux, v.raisons; end if;
   -- site sans coordonnées : non comparable, pas douteux pour cette seule raison
   update fiches set arrivee_lat=-4.27, arrivee_lng=15.28, gps_motif=null where id='40000000-0000-0000-0000-0000000000a1';
@@ -40,6 +44,12 @@ begin
    ('40000000-0000-0000-0000-0000000000a3','30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-0000000000a1','terminee','2026-12-01 08:30+00','2026-12-01 10:00+00');
   select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
   if exists (select 1 from unnest(v.raisons) x where x like 'Chevauche%') then raise exception 'ECHEC même agence: %', v.raisons; end if;
+  -- ... mais deux DAB de la même agence relevés en 35 min au total : signalé (remplissage en parallèle)
+  update fiches set arrivee_at='2026-12-01 08:00+00', depart_at='2026-12-01 08:35+00' where id in ('40000000-0000-0000-0000-0000000000a1','40000000-0000-0000-0000-0000000000a3');
+  select * into v from v_fiches_signaux where fiche_id='40000000-0000-0000-0000-0000000000a1';
+  if not exists (select 1 from unnest(v.raisons) x where x like '2 DAB relevés en 35 min%') then raise exception 'ECHEC parallèle: %', v.raisons; end if;
+  update fiches set arrivee_at='2026-12-01 08:00+00', depart_at='2026-12-01 09:01+00' where id='40000000-0000-0000-0000-0000000000a1';
+  update fiches set arrivee_at='2026-12-01 08:30+00', depart_at='2026-12-01 10:00+00' where id='40000000-0000-0000-0000-0000000000a3';
   -- (sans DELETE : le serveur demanderait une confirmation) on rend la fiche à un autre consultant
   update fiches set consultant_id='00000000-0000-0000-0000-0000000000b1' where id='40000000-0000-0000-0000-0000000000a3';
   -- chevauchement avec un DAB d'une AUTRE agence : signalé
