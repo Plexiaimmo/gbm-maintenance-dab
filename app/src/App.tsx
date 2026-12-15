@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { deconnecter, useSession } from './local/session';
 import { chargerReferentiel } from './local/referentiel';
-import { estAbandonnee } from './domaine/completude';
 import { ficheAOuvrir } from './domaine/ouverture';
 import { db } from './local/db';
 import { Connexion } from './ecrans/Connexion';

@@ -45,7 +45,7 @@ export async function chargerDetail(id: string) {
     chemins.length ? supabase.storage.from('photos').createSignedUrls(chemins, 3600).then(verifier) : Promise.resolve([]),
     supabase.from('dab').select('id, code, numero_serie').then(verifier),
     supabase.from('fiches').select('dab_id, statut, identification').neq('id', id).then(verifier),
-  ]) as [{ path: string; signedUrl: string }[], any[], any[], any[]];
+  ]) as [{ path: string; signedUrl: string }[], any[], any[]];
   const doublon = doublonSerie(fiche.identification?.numero_serie, fiche.dab_id, tousDab, autresFiches);
   return { fiche, reponses, etats, pieces, historique, signal, dab, items, doublon,
     photos: (photos as any[]).map((p) => ({ ...p, url: urls.find((u) => u.path === p.storage_path)?.signedUrl })) };
@@ -98,7 +98,7 @@ export async function chargerTableauDeBord() {
     supabase.from('fiches').select('maj_at').in('statut', ['brouillon', 'terminee']).order('maj_at', { ascending: false }).limit(1).then(verifier),
     supabase.from('photos').select('recu_at').order('recu_at', { ascending: false }).limit(1).then(verifier),
     supabase.from('demandes_fiche').select('id, fiche_id, motif, at, traitee_at').is('traitee_at', null).then(verifier),
-  ]) as [Awaited<ReturnType<typeof chargerExport>>, Awaited<ReturnType<typeof chargerSuivi>>, any[], { cle: string }[], { cle: string; valeur: string }[], any[], any[]];
+  ]) as [Awaited<ReturnType<typeof chargerExport>>, Awaited<ReturnType<typeof chargerSuivi>>, any[], { cle: string }[], { cle: string; valeur: string }[], any[], any[], any[]];
   const dates = [derniereFiche[0]?.maj_at, dernierePhoto[0]?.recu_at].filter(Boolean) as string[];
   return { donnees: d, suivi, refus, demandes, traitees: new Set(traitees.map((t) => t.cle)), params,
     derniereActivite: dates.length ? dates.sort().at(-1)! : null };
