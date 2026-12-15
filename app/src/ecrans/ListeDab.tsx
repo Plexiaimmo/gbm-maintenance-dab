@@ -5,6 +5,7 @@ import { villesConnues } from '../domaine/codeDab';
 import { avancementTournee, rangerTournee, statutDab, type StatutDab } from '../domaine/tournee';
 import { Icone } from '../composants/Icone';
 import { LogoBanque, LogoGbm } from '../composants/Logos';
+import { banqueEtAgence } from '../domaine/banqueDab';
 
 const LIBELLE: Record<StatutDab, string> = { brouillon: 'En cours', terminee: 'Terminée', validee: 'Validée', renvoyee: 'À reprendre', a_visiter: '' };
 
@@ -26,16 +27,15 @@ export function ListeDab({ ouvrir, nouveau, nom, actions }: { ouvrir: (dabId: st
   const lignes = useMemo(() => {
     const t = texte.trim().toLowerCase();
     return dabs.map((d) => {
-      const s = sites.find((x) => x.id === d.site_id);
-      const b = banques.find((x) => x.id === s?.banque_id);
-      return { d, agence: s?.nom ?? d.agence_saisie ?? '', banque: b?.code ?? '', statut: statutDab(d.id, fiches) };
+      return { d, ...banqueEtAgence(d, sites, banques), statut: statutDab(d.id, fiches) };
     }).filter((l) => (!ville || l.d.ville === ville) && (!banque || l.banque === banque)
       && (!t || [l.d.code, l.agence, l.banque, l.d.numero_serie ?? '', l.d.code_banque ?? ''].some((v) => v.toLowerCase().includes(t))))
       .map((l) => ({ ...l, code: l.d.code }));
   }, [dabs, sites, banques, fiches, texte, ville, banque]);
   const { aTraiter, releves } = rangerTournee(lignes);
-  const codesBanques = [...new Set(dabs.map((d) => banques.find((b) => b.id === sites.find((x) => x.id === d.site_id)?.banque_id)?.code).filter(Boolean) as string[])].sort();
-  const parBanque = (c: string) => dabs.filter((d) => banques.find((b) => b.id === sites.find((x) => x.id === d.site_id)?.banque_id)?.code === c).length;
+  const banqueDe = (d: (typeof dabs)[number]) => banqueEtAgence(d, sites, banques).banque;
+  const codesBanques = [...new Set(dabs.map(banqueDe).filter(Boolean))].sort();
+  const parBanque = (c: string) => dabs.filter((d) => banqueDe(d) === c).length;
   const ligne = ({ d, agence, banque: bq, statut }: (typeof lignes)[number]) => (
     <li key={d.id}>
       <button className={`ligne-dab ${statut}`} onClick={() => ouvrir(d.id)}>
