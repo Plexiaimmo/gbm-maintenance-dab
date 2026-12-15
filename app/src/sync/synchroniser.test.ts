@@ -277,3 +277,19 @@ test('une fiche validée rouverte par l\'admin redevient modifiable sur la table
   expect(await db.fiches.get('f1')).toMatchObject({ statut: 'renvoyee', motif_renvoi: 'Corrigez le numéro de série' });
   expect(await db.demandes.count()).toBe(0);
 });
+
+test('une fiche supprimée du serveur par l\'admin et déjà envoyée est retirée de la tablette, avec ses éléments', async () => {
+  await jeu(1); await db.fiches.update('f1', { statut: 'brouillon', sync: 'envoye' });
+  await db.reponses.toCollection().modify({ sync: 'envoye' }); await db.etats.toCollection().modify({ sync: 'envoye' }); await db.photos.toCollection().modify({ sync: 'envoye' });
+  const cl = c(); cl.serveurFiches = [{ id: 'autre', statut: 'validee', motif_renvoi: null }];
+  await synchroniser(cl as never);
+  expect(await db.fiches.get('f1')).toBeUndefined();
+  expect(await db.reponses.where('fiche_id').equals('f1').count()).toBe(0);
+});
+test('une fiche pas encore envoyée n\'est jamais retirée, même absente du serveur', async () => {
+  await jeu(1); await db.fiches.update('f1', { sync: 'a_envoyer' });
+  const cl = c(); cl.serveurFiches = [{ id: 'autre', statut: 'validee', motif_renvoi: null }];
+  cl.pannes.push(() => ({ error: { message: 'Failed to fetch' }, status: 0 }));
+  await synchroniser(cl as never);
+  expect(await db.fiches.get('f1')).toBeDefined();
+});

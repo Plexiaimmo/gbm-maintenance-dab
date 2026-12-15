@@ -158,6 +158,21 @@ async function recupererStatuts(client: SupabaseClient) {
   const { data: u } = await client.auth.getUser();
   if (!u?.user) return;
   const { data } = await client.from('fiches').select('id, statut, motif_renvoi').eq('consultant_id', u.user.id);
+  if (Array.isArray(data)) {
+    // fiche déjà reçue par le serveur puis supprimée par l'administrateur : on la retire de la tablette, sinon un simple
+    // toucher la recréerait. Seulement si TOUT ce qui la compose est déjà envoyé (jamais de saisie perdue).
+    const connues = new Set((data as { id: string }[]).map((x) => x.id));
+    for (const f of await db.fiches.where('sync').equals('envoye').toArray()) {
+      if (connues.has(f.id)) continue;
+      const enAttente = (await Promise.all([db.reponses, db.etats, db.pieces, db.photos, db.demandes]
+        .map((t) => (t as typeof db.photos).where('fiche_id').equals(f.id).filter((x) => x.sync !== 'envoye').count()))).some((n) => n > 0);
+      if (enAttente) continue;
+      await db.transaction('rw', [db.fiches, db.reponses, db.etats, db.pieces, db.photos, db.demandes], async () => {
+        for (const t of [db.reponses, db.etats, db.pieces, db.photos, db.demandes] as unknown as (typeof db.photos)[]) await t.where('fiche_id').equals(f.id).delete();
+        await db.fiches.delete(f.id);
+      });
+    }
+  }
   for (const s of (data ?? []) as Pick<Fiche, 'id' | 'statut' | 'motif_renvoi'>[]) {
     const f = await db.fiches.get(s.id);
     if (!f || f.statut === s.statut) continue;
