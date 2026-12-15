@@ -293,3 +293,15 @@ test('une fiche pas encore envoyée n\'est jamais retirée, même absente du ser
   await synchroniser(cl as never);
   expect(await db.fiches.get('f1')).toBeDefined();
 });
+
+test('une fiche supprimée par l\'admin puis retouchée sur la tablette n\'est pas recréée : la tablette la retire avec ses éléments', async () => {
+  await jeu(1); await db.fiches.update('f1', { statut: 'terminee', sync: 'a_envoyer' });
+  await db.reponses.toCollection().modify({ sync: 'envoye' }); await db.photos.toCollection().modify({ sync: 'rejete', rejet: 'foreign key' });
+  const cl = c();
+  cl.pannes.push((op, t) => (op === 'upsert' && t === 'fiches' ? { error: { message: 'FICHE_SUPPRIMEE', code: 'P0001' }, status: 400 } : null));
+  const r = await synchroniser(cl as never);
+  expect(await db.fiches.get('f1')).toBeUndefined();
+  expect(await db.reponses.count() + await db.etats.count() + await db.photos.count()).toBe(0);
+  expect(r).toMatchObject({ restants: 0, rejetes: 0 });
+  expect(cl.lignes.refus_sync?.size ?? 0).toBe(0);
+});

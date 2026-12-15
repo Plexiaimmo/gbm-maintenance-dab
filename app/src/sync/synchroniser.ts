@@ -102,7 +102,14 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
     });
     for (const f of await db.fiches.where('sync').equals('a_envoyer').toArray() as Fiche[]) await chaque('fiches', f.id, async () => {
       // une fiche renvoyée non retouchée : le serveur a déjà la bonne version, on n'écrase pas le renvoi
-      if (f.statut !== 'renvoyee') await appel(() => client.from('fiches').upsert([sansSync(f)], { onConflict: 'id' }));
+      if (f.statut !== 'renvoyee') {
+        try { await appel(() => client.from('fiches').upsert([sansSync(f)], { onConflict: 'id' })); }
+        catch (e) {
+          // l'administrateur a supprimé cette fiche : le serveur refuse de la recréer, la tablette l'oublie avec tout son contenu
+          if (e instanceof ErreurRejet && /FICHE_SUPPRIMEE/.test(e.message)) { await oublierFiche(f.id); return; }
+          throw e;
+        }
+      }
       await marquer('fiches', f.id, f);
     });
     // Une fiche refusée par le serveur (ex. son DAB n'existe plus) n'accepte aucun de ses éléments : on ne les réessaie pas
@@ -194,6 +201,15 @@ async function recupererStatuts(client: SupabaseClient) {
       await db.demandes.where('fiche_id').equals(s.id).delete();
     }
   }
+}
+
+/** Retire de la tablette une fiche et tout ce qui la compose (fiche supprimée par l'administrateur). */
+async function oublierFiche(id: string) {
+  const enfants = [db.reponses, db.etats, db.pieces, db.photos, db.demandes] as unknown as (typeof db.photos)[];
+  await db.transaction('rw', [db.fiches, ...enfants], async () => {
+    for (const t of enfants) await t.where('fiche_id').equals(id).delete();
+    await db.fiches.delete(id);
+  });
 }
 
 type TableEcrivable = { name: string; db: { transaction: (m: 'rw', t: never, f: () => Promise<void>) => Promise<void> };
