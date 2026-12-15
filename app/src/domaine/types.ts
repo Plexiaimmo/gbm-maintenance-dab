@@ -58,6 +58,8 @@ export interface Fiche {
   identification: Identification; systeme: Systeme; cloture: Cloture; sans_signature: boolean;
   motif_renvoi?: string | null; sync: Sync; rejet?: string;
 }
+/** Demande du consultant de rouvrir une fiche déjà validée (il ne peut plus la modifier lui-même). */
+export interface Demande { id: string; fiche_id: string; motif: string; at: string; sync: Sync; rejet?: string }
 export interface Reponse { fiche_id: string; item_id: string; valeur: Valeur; commentaire?: string; sync: Sync; rejet?: string }
 export interface EtatModule { fiche_id: string; module: string; etat: Etat; commentaire?: string; sync: Sync; rejet?: string }
 export interface Piece { id: string; fiche_id: string; module: string; pn?: string | null; pn_libre?: string | null; quantite: number; sync: Sync; supprimee?: boolean; rejet?: string }

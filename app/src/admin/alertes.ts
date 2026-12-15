@@ -36,8 +36,9 @@ const duree = (min: number) => { const h = Math.floor(min / 60), m = min % 60; r
 export type Niveau = 'rouge' | 'orange' | 'bleu';
 export interface Alerte { cle: string; niveau: Niveau; titre: string; detail?: string; lignes?: string[]; ficheId?: string; dabCode?: string; at?: string }
 export interface Refus { id: string; table_nom: string; cle: string; motif: string; at: string; fiche_id?: string | null }
+export interface Demande { id: string; fiche_id: string; motif: string; at: string; traitee_at: string | null }
 export interface EntreeAlertes {
-  donnees: ExportDonnees; refus: Refus[]; derniereActivite: string | null; traitees: Set<string>; maintenant: Date; reglages: Reglages;
+  demandes?: Demande[]; donnees: ExportDonnees; refus: Refus[]; derniereActivite: string | null; traitees: Set<string>; maintenant: Date; reglages: Reglages;
 }
 
 /** Ce qui manque sur la copie serveur d'une fiche (vide si la liste des photos n'a pas été chargée). */
@@ -78,6 +79,14 @@ export function calculerAlertes(e: EntreeAlertes): Alerte[] {
   const s = synthese(d);
   const fiches = d.fiches.filter((f) => f.statut !== 'validee' && !estAbandonnee(f as never));
   const ref = (f: (typeof fiches)[number]) => ({ ficheId: f.id, dabCode: f.dab_code });
+
+  // le consultant demande de rouvrir une fiche validée : l'administrateur la renvoie (ce qui clôt la demande)
+  for (const dm of e.demandes ?? []) {
+    const f = d.fiches.find((x) => x.id === dm.fiche_id);
+    if (!f || dm.traitee_at || f.statut !== 'validee') continue;
+    a.push({ cle: `demande:${dm.id}`, niveau: 'orange', titre: 'Demande de correction', ficheId: f.id, dabCode: f.dab_code,
+      detail: `Le consultant demande de rouvrir cette fiche validée : ${dm.motif}` });
+  }
 
   for (const f of fiches) {
     if (f.douteux) a.push({ cle: `douteux:${f.id}`, niveau: 'rouge', titre: 'Visite douteuse', ...ref(f),

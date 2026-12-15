@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { deconnecter, useSession } from './local/session';
 import { chargerReferentiel } from './local/referentiel';
 import { estAbandonnee } from './domaine/completude';
+import { ficheAOuvrir } from './domaine/ouverture';
 import { db } from './local/db';
 import { Connexion } from './ecrans/Connexion';
 import { ListeDab } from './ecrans/ListeDab';
@@ -65,9 +66,7 @@ export default function App() {
   const moi = utilisateur.id;
 
   async function ouvrirDab(dabId: string) {
-    const enCours = (await db.fiches.where('dab_id').equals(dabId).toArray())
-      .filter((f) => f.consultant_id === moi && f.statut !== 'validee' && !estAbandonnee(f))
-      .sort((a, b) => b.arrivee_at.localeCompare(a.arrivee_at))[0];
+    const enCours = ficheAOuvrir(await db.fiches.where('dab_id').equals(dabId).toArray(), moi);
     setEcran(enCours ? { nom: 'fiche', ficheId: enCours.id } : { nom: 'arrivee', dabId });
   }
 

@@ -133,6 +133,10 @@ async function executer(client: SupabaseClient): Promise<Bilan> {
         await marquer('pieces', p.id, p);
       }
     });
+    for (const d of await db.demandes.where('sync').equals('a_envoyer').toArray()) await chaque('demandes', d.id, async () => {
+      await appel(() => client.from('demandes_fiche').upsert([{ id: d.id, fiche_id: d.fiche_id, motif: d.motif, at: d.at }], { onConflict: 'id' }));
+      await marquer('demandes', d.id, d);
+    });
     for (const p of await db.photos.where('sync').equals('a_envoyer').toArray() as Photo[]) if (!(await ecarte(db.photos, p.id, p.fiche_id))) await chaque('photos', p.id, async () => {
       const chemin = `fiches/${p.fiche_id}/${p.id}.${p.type === 'image/png' ? 'png' : 'jpg'}`;
       if (p.donnees) {
@@ -169,7 +173,11 @@ async function recupererStatuts(client: SupabaseClient) {
         }
     }
     // le renvoi l'emporte sur une fiche « terminée » de la tablette, même modifiée depuis : sinon l'envoi l'écraserait
-    else if (s.statut === 'renvoyee' && f.statut === 'terminee') await db.fiches.update(s.id, { statut: 'renvoyee', motif_renvoi: s.motif_renvoi });
+    else if (s.statut === 'renvoyee' && (f.statut === 'terminee' || f.statut === 'validee')) {
+      // « validee » → « renvoyee » : l'admin a rouvert la fiche à la demande du consultant, qui peut la corriger de nouveau
+      await db.fiches.update(s.id, { statut: 'renvoyee', motif_renvoi: s.motif_renvoi });
+      await db.demandes.where('fiche_id').equals(s.id).delete();
+    }
   }
 }
 
@@ -189,7 +197,7 @@ export async function ecrireSiToujours(t: TableEcrivable, cle: unknown, attendu:
 const mettreDeCote = (t: TableEcrivable, cle: unknown, motif: string) => ecrireSiToujours(t, cle, 'a_envoyer', { sync: 'rejete', rejet: motif });
 
 async function compter(etat: 'a_envoyer' | 'rejete'): Promise<number> {
-  const n = await Promise.all([db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos]
+  const n = await Promise.all([db.dab, db.fiches, db.reponses, db.etats, db.pieces, db.photos, db.demandes]
     .map((t) => (t as typeof db.photos).where('sync').equals(etat).count()));
   return n.reduce((a, b) => a + b, 0);
 }

@@ -50,7 +50,7 @@ export function Suivi({ ouvrir, exporter, synthese }: { ouvrir: (ficheId: string
     if (!d) return undefined;
     const r = resumerSuivi(d.suivi.dabs, d.suivi.fiches, d.suivi.signaux);
     const reglages = lireReglages(d.params);
-    const alertes = calculerAlertes({ donnees: d.donnees as never, refus: d.refus, derniereActivite: d.derniereActivite, traitees: d.traitees, maintenant, reglages });
+    const alertes = calculerAlertes({ demandes: d.demandes, donnees: d.donnees as never, refus: d.refus, derniereActivite: d.derniereActivite, traitees: d.traitees, maintenant, reglages });
     const jour = journee({ donnees: d.donnees as never, restants: r.compteurs.restants, derniereActivite: d.derniereActivite, maintenant, reglages });
     return { r, reglages, alertes, jour, groupes: regrouperAlertes(alertes), niveaux: niveauParFiche(alertes), incompletes: fichesIncompletes(d.donnees as never) };
   }, [d, maintenant]);

@@ -195,3 +195,18 @@ describe('raisons d’information', () => {
     expect(x.detail).toBe('Chevauche la visite du DAB X');
   });
 });
+
+describe('demandes de correction du consultant', () => {
+  it('une demande ouverte sur une fiche validée devient une alerte orange avec son motif', () => {
+    const a = calculerAlertes({ ...base, demandes: [{ id: 'dm1', fiche_id: '9', motif: 'Numéro de série à corriger', at: '2026-12-15T13:00:00Z', traitee_at: null }],
+      donnees: d([fiche('9', { statut: 'validee' })]) }).filter((x) => x.cle.startsWith('demande:'));
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ cle: 'demande:dm1', niveau: 'orange', titre: 'Demande de correction', ficheId: '9' });
+    expect(a[0].detail).toContain('Numéro de série à corriger');
+  });
+  it('une demande déjà traitée (fiche renvoyée) ne fait plus d’alerte', () => {
+    const a = calculerAlertes({ ...base, demandes: [{ id: 'dm1', fiche_id: '9', motif: 'x y z w', at: '2026-12-15T13:00:00Z', traitee_at: '2026-12-15T14:00:00Z' }],
+      donnees: d([fiche('9', { statut: 'renvoyee' })]) }).filter((x) => x.cle.startsWith('demande:'));
+    expect(a).toEqual([]);
+  });
+});

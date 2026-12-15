@@ -140,6 +140,17 @@ export function FicheDetail({ ficheId, retour, admin, retourLibelle = '← Suivi
       {d.historique.length > 0 && <><h2>Historique</h2>
       <ul>{d.historique.map((h: any) => <li key={h.id}>{heure(h.at)} — {ACTIONS[h.action] ?? h.action}{h.details?.apres ? ` → ${h.details.apres}` : ''}{h.details?.motif ? ` (${h.details.motif})` : ''}</li>)}</ul></>}
 
+      {admin && f.statut === 'validee' && (
+        <div className="barre-decision" role="region" aria-label="Réouverture">
+          {renvoiOuvert ? <>
+            <label>Ce que le consultant doit corriger<textarea autoFocus value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. : corriger le numéro de série" /></label>
+            <div className="boutons">
+              <button onClick={() => setRenvoiOuvert(false)}>Annuler</button>
+              <button className="principal" disabled={!motif.trim()} onClick={() => decider(async () => { await renvoyer(ficheId, motif); setRenvoiOuvert(false); })}>Rouvrir pour correction</button>
+            </div>
+          </> : <div className="boutons"><button onClick={() => setRenvoiOuvert(true)}>Rouvrir pour correction…</button></div>}
+        </div>
+      )}
       {admin && f.statut === 'terminee' && (
         // la décision reste sous la main pendant toute la lecture de la fiche
         <div className="barre-decision" role="region" aria-label="Décision">

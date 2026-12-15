@@ -13,6 +13,7 @@ import { Manques } from './Manques';
 import { allerVers, useEcranAllume } from '../lib/tactile';
 import { recapitulatif } from '../domaine/tournee';
 import { Icone } from '../composants/Icone';
+import { creerDemande, demandeOuverte, MOTIF_MIN } from '../local/demandes';
 import { lirePartie, memoriserPartie } from '../local/navigation';
 import { LogoBanque } from '../composants/Logos';
 import { moduleDuPoint } from '../domaine/raccourcis';
@@ -24,6 +25,8 @@ export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: strin
   const [partie, setPartie] = useState(() => lirePartie(ficheId));
   const [manquesAffiches, setManquesAffiches] = useState<Manque[] | null>(null);
   const [encours, setEncours] = useState(false);
+  const [motifDemande, setMotifDemande] = useState<string | null>(null); // null = formulaire fermé
+  const [erreurDemande, setErreurDemande] = useState('');
   const items = useLiveQuery(async () => (await db.checklist.orderBy('ordre').toArray())
     .filter((i) => i.actif && (i.modele === 'Tous' || i.modele === 'Wincor')), []) ?? [];
   const fc = useLiveQuery(async () => {
@@ -31,6 +34,7 @@ export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: strin
   }, [ficheId]);
   const dab = useLiveQuery(async () => (fc ? db.dab.get(fc.fiche.dab_id) : undefined), [fc?.fiche.dab_id]);
   const site = useLiveQuery(async () => (dab?.site_id ? db.sites.get(dab.site_id) : undefined), [dab?.site_id]);
+  const demande = useLiveQuery(() => demandeOuverte(ficheId), [ficheId]);
   const articles = useLiveQuery(() => db.articles.toArray(), []) ?? [];
   const banque = useLiveQuery(async () => (site?.banque_id ? db.banques.get(site.banque_id) : undefined), [site?.banque_id]);
   useEcranAllume(!!fc && fc.fiche.statut !== 'validee');
@@ -48,6 +52,11 @@ export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: strin
   const manques = elementsManquants(fc, items);
   const parPartie = (p: number) => manques.filter((m) => m.partie === p).length;
   const lectureSeule = fc.fiche.statut === 'validee';
+
+  async function envoyerDemande() {
+    try { await creerDemande(ficheId, motifDemande ?? ''); setMotifDemande(null); setErreurDemande(''); }
+    catch (e) { setErreurDemande(e instanceof Error ? e.message : 'Demande impossible.'); }
+  }
 
   async function terminer() {
     setEncours(true);
@@ -95,6 +104,24 @@ export function Fiche({ ficheId, retour, apresTerminer, aide }: { ficheId: strin
         </nav>
       </header>
       {fc.fiche.statut === 'renvoyee' && fc.fiche.motif_renvoi && <p className="bandeau-info alerte">À reprendre : {fc.fiche.motif_renvoi}</p>}
+      {lectureSeule && (
+        <div className="bandeau-info attention demande-correction">
+          {demande ? <p>Demande envoyée : « {demande.motif} ». La fiche s'ouvrira de nouveau ici quand l'administrateur l'aura renvoyée.</p>
+            : motifDemande === null ? <>
+                <p>Cette fiche est validée : elle ne se modifie plus. Une erreur à corriger ?</p>
+                <button onClick={() => setMotifDemande('')}>Demander une correction</button>
+              </> : <>
+                <label>Qu'est-ce qui est à corriger ?
+                  <textarea rows={3} value={motifDemande} onChange={(e) => setMotifDemande(e.target.value)} placeholder="Ex. : le numéro de série est faux, ATMeye est actif" />
+                </label>
+                {erreurDemande && <p className="raison">{erreurDemande}</p>}
+                <div className="boutons">
+                  <button className="principal" disabled={motifDemande.trim().length < MOTIF_MIN} onClick={() => void envoyerDemande()}>Envoyer la demande</button>
+                  <button onClick={() => { setMotifDemande(null); setErreurDemande(''); }}>Annuler</button>
+                </div>
+              </>}
+        </div>
+      )}
       <fieldset className="fiche-contenu" disabled={lectureSeule}>
         {partie === 1 && <Identification fiche={fc.fiche} dab={dab} />}
         {partie === 2 && <Preventif ficheId={ficheId} items={items} reponses={fc.reponses} photos={fc.photos.map((p) => p.cible)} />}

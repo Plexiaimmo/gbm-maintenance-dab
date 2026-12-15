@@ -259,3 +259,21 @@ test('éléments mis de côté : une saisie faite entre-temps n’est pas écras
   await ecrireSiToujours(db.reponses as never, ['f1', 'A'], 'rejete', { sync: 'a_envoyer' });
   expect(await db.reponses.get(['f1', 'A'])).toMatchObject({ valeur: 'OK', sync: 'a_envoyer' });
 });
+
+test('une demande de correction est envoyée au serveur', async () => {
+  await db.demandes.put({ id: 'dm1', fiche_id: 'f1', motif: 'Numéro de série à corriger', at: '2026-12-15T13:00:00Z', sync: 'a_envoyer' });
+  const cl = c();
+  const r = await synchroniser(cl as never);
+  expect(r).toMatchObject({ restants: 0, rejetes: 0 });
+  expect(cl.lignes.demandes_fiche.get('dm1')).toMatchObject({ fiche_id: 'f1', motif: 'Numéro de série à corriger' });
+  expect((await db.demandes.get('dm1'))?.sync).toBe('envoye');
+});
+
+test('une fiche validée rouverte par l\'admin redevient modifiable sur la tablette, et la demande est close', async () => {
+  await jeu(0); await db.fiches.update('f1', { statut: 'validee', sync: 'envoye' });
+  await db.demandes.put({ id: 'dm1', fiche_id: 'f1', motif: 'Numéro de série à corriger', at: '2026-12-15T13:00:00Z', sync: 'envoye' });
+  const cl = c(); cl.serveurFiches = [{ id: 'f1', statut: 'renvoyee', motif_renvoi: 'Corrigez le numéro de série' }];
+  await synchroniser(cl as never);
+  expect(await db.fiches.get('f1')).toMatchObject({ statut: 'renvoyee', motif_renvoi: 'Corrigez le numéro de série' });
+  expect(await db.demandes.count()).toBe(0);
+});
