@@ -1,0 +1,43 @@
+/* Technicien : mêmes couleurs et mêmes boutons que le relevé (../index.css) ; seulement ce qui lui est propre. */
+.tech { min-height: 100vh; padding-bottom: 110px; }
+.tech-tete { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--nuit); color: #fff; }
+.tech-nom { display: flex; align-items: center; gap: 12px; font-family: var(--titre); font-weight: 600; min-width: 0; }
+.tech-tete .rond { background: var(--nuit-3); color: #fff; }
+.tech-tete .cloche { background: var(--nuit-3); color: #fff; min-height: 52px; } .tech-tete .cloche.neuf { background: var(--nok); }
+.tech-outils { position: relative; display: flex; gap: 10px; }
+.tech-page h2 { margin-top: 1.6em; }
+.tech-nav { position: fixed; inset: auto 0 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 2px solid var(--trait); }
+.tech-nav button { min-height: 60px; padding: 4px; background: transparent; color: var(--encre-2); font-size: .95rem; }
+.tech-nav button.actif { background: var(--encre); color: #fff; }
+.etat-envoi.colonne { flex-direction: column; align-items: stretch; } .etat-envoi.colonne p { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; }
+.vide { color: var(--encre-2); padding: 18px 20px; border-radius: 20px; background: var(--creux); }
+.liste.espace { margin-top: 14px; }
+.appel.critique { box-shadow: inset 0 0 0 3px var(--nok); }
+.etiquettes { display: inline-flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.prio { font-size: .8rem; font-weight: 700; padding: 7px 14px; border-radius: 999px; background: var(--creux); color: var(--encre); }
+.prio.critique { background: var(--nok); color: #fff; } .prio.haute { background: var(--ambre-vif); color: #2b1d00; }
+.statut.a-en_cours { background: var(--action-pale); color: var(--action-fonce); } .statut.a-en_attente { background: var(--ambre-pale); color: var(--ambre); }
+.statut.a-resolu, .statut.a-cloture, .statut.a-resolu_distance { background: var(--ok-pale); color: var(--ok); } .statut.a-recu { background: var(--nok-pale); color: var(--nok-texte); }
+.ligne-texte .chrono, .chrono { font-weight: 600; font-size: .9rem; } .chrono.ok, .ligne-texte .chrono.ok { color: var(--ok); } .chrono.attention, .ligne-texte .chrono.attention { color: var(--ambre); }
+.chrono.nok, .ligne-texte .chrono.nok { color: var(--nok-texte); } .chrono.pause, .ligne-texte .chrono.pause { color: var(--encre-2); }
+.reprise { width: 100%; justify-content: space-between; text-align: left; border-radius: 20px; padding: 16px 22px; margin-bottom: 12px; background: var(--ambre-pale); color: #5c3c00; }
+.reprise.renvoyee { background: var(--nok-pale); color: var(--nok-texte); } .reprise small { display: block; font-weight: 500; }
+.appel-tete { display: flex; align-items: center; gap: 18px; } .appel-tete h1 { margin: 0; } .appel-tete p { margin: 4px 0 0; color: var(--encre-2); }
+.tech .etiquettes { justify-content: flex-start; } .tech .ligne-dab .etiquettes { flex-direction: column; align-items: flex-end; }
+.pied-actions { display: grid; gap: 12px; margin: 24px 0; }
+.repli { margin: 20px 0; } .repli summary { min-height: 52px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--action-fonce); }
+.resultats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+.resultat { min-height: 92px; font-size: 1.15rem; border-radius: var(--rayon-bloc); background: var(--surface); box-shadow: inset 0 0 0 2px var(--bord-doux); }
+.resultat.actif { background: var(--encre); color: #fff; box-shadow: none; } .resultat.ok.actif { background: var(--ok); } .resultat.nok.actif { background: var(--nok); } .resultat.attention.actif { background: var(--ambre-vif); color: #2b1d00; }
+.manque { width: 100%; justify-content: space-between; text-align: left; border-radius: 16px; font-weight: 500; }
+.preventif-du { margin: 16px 0; } .preventif-du button { background: var(--surface); }
+.piece-saisie .champ { margin: 6px 0; } .bouton-scan { margin-top: 10px; }
+fieldset:disabled .tuile-bouton, fieldset:disabled .segment, fieldset:disabled .pastille-choix, fieldset:disabled .resultat { opacity: .75; }
+.scanner { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--nuit); color: #fff; }
+.scanner video { flex: 1; min-height: 0; width: 100%; object-fit: cover; border-radius: var(--rayon-bloc); background: #000; }
+.scanner-titre { font-family: var(--titre); font-size: 1.3rem; font-weight: 600; margin: 0; } .scanner-message { flex: 1; display: grid; place-items: center; text-align: center; }
+.scanner form { display: flex; gap: 10px; } .scanner input { margin: 0; } .scanner .large { color: var(--encre); }
+@media (max-width: 600px) {
+  .tech-nom { font-size: 0; gap: 0; } .tech-outils { gap: 6px; } .tech-outils button { white-space: nowrap; font-size: .85rem; } .tech-tete { padding: 10px 14px; } .pastille-envoi { padding: 0 12px; } .tech-tete .cloche { padding: 0 12px; }
+  .tech .ligne-dab { flex-wrap: wrap; } .tech .ligne-dab .etiquettes { flex-direction: row; } .tech-page { padding: 16px 16px 30px; }
+}

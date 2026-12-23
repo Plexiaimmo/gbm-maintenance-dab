@@ -1,0 +1,42 @@
+/* Bureau : disposition pour grand écran, par-dessus les styles du Terrain (../../src/index.css). */
+.bureau { min-height: 100vh; display: flex; flex-direction: column; }
+.bureau-barre { display: flex; align-items: center; gap: 24px; background: var(--nuit); color: #fff; padding: 10px 28px; position: sticky; top: 0; z-index: 10; }
+.bureau-titre { font-family: 'Inter Tight', 'Inter', sans-serif; font-weight: 600; font-size: 1.05rem; white-space: nowrap; }
+.bureau-onglets { display: flex; gap: 4px; flex: 1; }
+.bureau-onglets button { background: transparent; color: #cfd8e3; border-radius: 6px; min-height: 40px; padding: 0 16px; font-family: 'Inter', sans-serif; }
+.bureau-onglets button:hover { background: var(--nuit-3); color: #fff; }
+.bureau-onglets button.actif { background: var(--nuit-3); color: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #fff; }
+.bureau-utilisateur { font-size: .9rem; opacity: .9; }
+.bureau-barre .petit { background: var(--nuit-3); color: #fff; }
+.bureau-contenu { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 8px 28px 40px; box-sizing: border-box; }
+.bureau-contenu .page { max-width: none; padding-left: 0; padding-right: 0; }
+.bureau-connexion { display: flex; flex-direction: column; gap: 14px; width: min(420px, calc(100% - 32px)); margin: 10vh auto 0; }
+.bureau-connexion label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
+.bureau-centre { max-width: 520px; margin: 15vh auto 0; text-align: center; padding: 0 16px; }
+.bureau-centre .actions { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+/* Lien présenté comme le bouton principal (ouvrir l'application Terrain) */
+a.bouton-principal { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 10px 22px; border-radius: 999px;
+  background: var(--action); color: #fff; font-weight: 600; font-size: 1.1rem; text-decoration: none; }
+a.bouton-principal:active { background: var(--action-fonce); }
+
+/* Écran Utilisateurs */
+.utilisateurs .ligne { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.utilisateurs .entete { justify-content: space-between; }
+.utilisateurs .tableau tr.choisi td { background: #e8edff; }
+.utilisateurs button.lien { background: transparent; color: var(--action-fonce); min-height: 0; padding: 0; font-weight: 600; text-decoration: underline; }
+.bloc-utilisateur { background: var(--surface); border-radius: var(--rayon-bloc); padding: 18px 22px; margin: 16px 0; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.bloc-utilisateur label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
+.roles-cases { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 0; padding: 0; margin: 0; }
+.roles-cases legend { font-weight: 500; margin-bottom: 6px; padding: 0; }
+.roles-cases .case { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.statut { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: .85rem; font-weight: 600; }
+.statut.ok { background: var(--ok-pale, #e3f5e8); color: #1c6b36; }
+.statut.attention { background: var(--ambre-pale); color: #7a4b00; }
+.statut.alerte { background: var(--nok-pale); color: var(--nok-texte); }
+.confirmation { background: var(--ambre-pale); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.mdp-provisoire { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.4rem; letter-spacing: .08em; user-select: all; margin: 0; }
+button.danger { background: var(--nok-texte); color: #fff; }
+
+/* Bandeau d'alerte de quotas (admins) */
+.bureau-alerte { background: var(--ambre-pale); color: #7a4b00; padding: 8px 28px; font-weight: 600; }
+.bureau-alerte p { margin: 2px 0; }

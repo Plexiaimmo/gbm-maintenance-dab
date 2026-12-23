@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/source/
+data/seed/
+app/node_modules/
+app/dist/
+app/dist-bureau/
+__pycache__/

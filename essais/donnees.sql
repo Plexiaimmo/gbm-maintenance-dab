@@ -1,0 +1,6 @@
+-- Données fictives de l'essai (aucune donnée réelle).
+insert into banques (code, nom) values ('BGFI','BGFIBank'), ('BPC','Banque Postale du Congo');
+insert into sites (banque_id, nom, ville, lat, lng) select id, a.nom, a.ville, a.lat, a.lng from banques, (values ('BGFI','Siège fictif','Brazzaville',-4.2700,15.2800), ('BGFI','Marché fictif','Pointe-Noire',null,null), ('BPC','Poste fictive','Brazzaville',null,null)) a(b, nom, ville, lat, lng) where code = a.b;
+insert into dab (code, site_id, marque, modele, ville) select b.code || '-' || case s.ville when 'Brazzaville' then 'BZV' else 'PNR' end || '-ESSAI-' || row_number() over (partition by b.code order by s.nom), s.id, 'Wincor', 'ProCash 280', s.ville from sites s join banques b on b.id = s.banque_id;
+insert into checklist_items (id, ordre, libelle, module, obligatoire, modele, photo_requise, commentaire_requis, actif) values ('E1',1,'Nettoyage du lecteur','Lecteur de carte',true,'Tous',false,false,true), ('E2',2,'Ventilation','PC',true,'Wincor',false,false,true), ('E3',3,'Galets GRG','Distributeur',true,'GRG',false,false,true) on conflict do nothing;
+insert into articles (pn, designation, categorie, serialise, reparable) values ('ESS-DIST-1','Distributeur d''essai','module',true,true), ('ESS-ROUL-1','Rouleau de reçus','consommable',false,false);

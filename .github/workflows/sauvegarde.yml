@@ -1,0 +1,196 @@
+# Sauvegarde nocturne : base (schémas public et auth) + photos, vérifiée par une restauration dans un Postgres vide,
+# puis envoyée dans le dépôt PRIVÉ Plexiaimmo/gbm-sauvegardes. Ce dépôt-ci est public : aucun secret, aucune donnée
+# n'y est écrit et rien de sensible n'est affiché dans le journal (seulement des nombres et des noms de tables).
+# Mode d'emploi et restauration : docs/sauvegarde.md
+name: Sauvegarde
+on:
+  schedule:
+    - cron: '30 1 * * *'   # 01:30 UTC = 02:30 à Brazzaville
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sauvegarde
+  cancel-in-progress: false   # deux exécutions ne se chevauchent jamais : la seconde attend la fin de la première
+defaults:
+  run:
+    shell: bash
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PGBIN: /usr/lib/postgresql/17/bin
+      SUPABASE_URL: https://mkxhzdqdpwtnnjhoezfd.supabase.co
+      # Base jetable du service ci-dessous (visible seulement depuis ce job, détruite à sa fin) : pas un secret.
+      CIBLE_URL: postgresql://postgres@localhost:5432/restauration
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Contrôler les secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SAUVEGARDE_TOKEN: ${{ secrets.SAUVEGARDE_TOKEN }}
+        run: |
+          set +x
+          manquants=0
+          for nom in SUPABASE_DB_URL SUPABASE_SERVICE_ROLE_KEY SAUVEGARDE_TOKEN; do
+            if [ -z "${!nom}" ]; then
+              echo "::error::Secret manquant : $nom. Ajoutez-le dans Settings > Secrets and variables > Actions (voir docs/sauvegarde.md)."
+              manquants=1
+            fi
+          done
+          [ "$manquants" = 0 ] || exit 1
+          # L'adresse directe db.<projet>.supabase.co est en IPv6 seulement : les machines GitHub n'ont pas d'IPv6.
+          case "$SUPABASE_DB_URL" in
+            *@db.*.supabase.co[:/]*)
+              echo "::error::SUPABASE_DB_URL est l'adresse directe (IPv6), inutilisable ici. Copiez la chaîne « Session pooler » (Connect > Session pooler, port 5432). Voir docs/sauvegarde.md."
+              exit 1 ;;
+          esac
+          echo "Les trois secrets sont présents."
+
+      - name: Récupérer le code (dépôt public)
+        uses: actions/checkout@v4
+        with:
+          path: depot
+          persist-credentials: false
+
+      - name: Récupérer le dépôt privé des sauvegardes
+        id: prive
+        uses: actions/checkout@v4
+        with:
+          repository: Plexiaimmo/gbm-sauvegardes
+          token: ${{ secrets.SAUVEGARDE_TOKEN }}
+          path: sauvegardes
+
+      - name: Installer le client PostgreSQL 17
+        run: |
+          set +x
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          "$PGBIN/pg_dump" --version
+
+      - name: Sauvegarder la base (schémas public et auth)
+        id: base
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set +x
+          set -o pipefail
+          jour="$(date -u +%F)"
+          sortie="$RUNNER_TEMP/sauvegarde"
+          mkdir -p "$sortie"
+          export PGCONNECT_TIMEOUT=30
+          compter() { "$PGBIN/psql" -X -At -v ON_ERROR_STOP=1 -f depot/scripts/sauvegarde/comptes.sql "$SUPABASE_DB_URL" 2>/dev/null; }
+          # Les comptes sont relevés avant et après la copie : s'ils diffèrent, quelqu'un a écrit pendant la copie
+          # (comptes et copie ne correspondraient plus) : on recommence, 3 essais au plus.
+          reussi=0
+          for essai in 1 2 3; do
+            compter > "$sortie/avant.txt" || { echo "::error::Connexion à la base impossible ou comptage refusé. Vérifiez le secret SUPABASE_DB_URL (Session pooler, mot de passe rempli)."; exit 1; }
+            if ! "$PGBIN/pg_dump" --no-owner --no-privileges --schema=public --schema=auth "$SUPABASE_DB_URL" 2>"$sortie/pg_dump.err" | gzip -9 > "$sortie/$jour.sql.gz"; then
+              echo "::error::pg_dump a échoué (messages d'erreur, tronqués) :"
+              grep -i -E 'error|erreur|fatal' "$sortie/pg_dump.err" | head -n 5 | cut -c1-200
+              exit 1
+            fi
+            compter > "$sortie/apres.txt" || { echo "::error::Comptage final impossible."; exit 1; }
+            if cmp -s "$sortie/avant.txt" "$sortie/apres.txt"; then reussi=1; break; fi
+            echo "Des écritures ont eu lieu pendant la copie (essai $essai/3) : nouvel essai dans 30 s."
+            sleep 30
+          done
+          [ "$reussi" = 1 ] || { echo "::error::La base a changé pendant chacune des 3 copies : sauvegarde non retenue."; exit 1; }
+          gzip -t "$sortie/$jour.sql.gz"
+          cp "$sortie/avant.txt" "$sortie/$jour.comptes.txt"
+          echo "jour=$jour" >> "$GITHUB_OUTPUT"
+          echo "Sauvegarde de la base réalisée : $(wc -l < "$sortie/$jour.comptes.txt" | tr -d ' ') tables comptées, fichier de $(du -k "$sortie/$jour.sql.gz" | cut -f1) Ko."
+
+      - name: Restaurer dans un Postgres vide et comparer les comptes
+        id: restauration
+        run: |
+          set +x
+          jour="${{ steps.base.outputs.jour }}"
+          sortie="$RUNNER_TEMP/sauvegarde"
+          "$PGBIN/psql" -X -q -v ON_ERROR_STOP=1 "postgresql://postgres@localhost:5432/postgres" -c 'create database restauration' >/dev/null
+          bash depot/scripts/sauvegarde/restaurer_verifier.sh "$sortie/$jour.sql.gz" "$sortie/$jour.comptes.txt"
+
+      - name: Ranger la sauvegarde vérifiée dans le dépôt privé
+        run: |
+          set +x
+          jour="${{ steps.base.outputs.jour }}"
+          sortie="$RUNNER_TEMP/sauvegarde"
+          mkdir -p sauvegardes/base
+          cp "$sortie/$jour.sql.gz" "$sortie/$jour.comptes.txt" sauvegardes/base/
+
+      # Restauration de contrôle en échec : la copie est quand même gardée, À PART, pour qu'une panne du contrôle lui-même
+      # (un nouvel objet de Supabase, par exemple) n'arrête pas toutes les sauvegardes. Elle n'est pas garantie
+      # restaurable ; la nuit reste en rouge (étape Résultat).
+      - name: Ranger à part la sauvegarde non vérifiée
+        if: ${{ !cancelled() && steps.base.outcome == 'success' && steps.restauration.outcome == 'failure' && steps.prive.outcome == 'success' }}
+        run: |
+          set +x
+          jour="${{ steps.base.outputs.jour }}"
+          sortie="$RUNNER_TEMP/sauvegarde"
+          mkdir -p sauvegardes/base/non-verifiees
+          cp "$sortie/$jour.sql.gz" "$sortie/$jour.comptes.txt" sauvegardes/base/non-verifiees/
+          echo "::warning::Sauvegarde du $jour rangée dans base/non-verifiees/ : la restauration de contrôle a échoué, elle n'est pas garantie restaurable."
+
+      - name: Sauvegarder les photos manquantes
+        id: photos
+        if: ${{ !cancelled() && steps.prive.outcome == 'success' }}
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set +x
+          mkdir -p sauvegardes/photos
+          python3 depot/scripts/sauvegarde/photos.py sauvegardes/photos
+
+      - name: Supprimer les sauvegardes de base de plus de 30 jours
+        if: ${{ !cancelled() && steps.prive.outcome == 'success' }}
+        run: |
+          set +x
+          python3 depot/scripts/sauvegarde/retention.py sauvegardes/base 30
+          python3 depot/scripts/sauvegarde/retention.py sauvegardes/base/non-verifiees 30
+
+      - name: Envoyer dans le dépôt privé
+        if: ${{ !cancelled() && steps.prive.outcome == 'success' }}
+        run: |
+          set +x
+          jour="${{ steps.base.outputs.jour }}"
+          [ -n "$jour" ] || jour="$(date -u +%F)"
+          cd sauvegardes
+          mkdir -p base photos
+          git config user.name "Sauvegarde nocturne"
+          git config user.email "sauvegarde@users.noreply.github.com"
+          git add -A base photos
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau à envoyer."
+          else
+            git commit -q -m "Sauvegarde du $jour"
+            git push -q origin HEAD
+            echo "Sauvegarde du $jour envoyée."
+          fi
+
+      - name: Résultat
+        if: ${{ !cancelled() }}
+        run: |
+          set +x
+          echo "base : ${{ steps.base.outcome }} ; restauration de contrôle : ${{ steps.restauration.outcome }} ; photos : ${{ steps.photos.outcome }}"
+          if [ "${{ steps.restauration.outcome }}" = "success" ] && [ "${{ steps.photos.outcome }}" = "success" ]; then
+            echo "Sauvegarde complète et vérifiée."
+          else
+            echo "::error::Sauvegarde incomplète ou non vérifiée : voir les étapes en rouge ci-dessus."
+            exit 1
+          fi
